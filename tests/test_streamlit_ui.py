@@ -12,7 +12,13 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 import src.ui.state_bridge as state_bridge
-from src.config import CUSTOM_MODEL_SENTINEL, PROJECT_ROOT, create_llm
+from src.config import (
+    CUSTOM_MODEL_SENTINEL,
+    DEFAULT_GEMINI_MODEL,
+    PROJECT_ROOT,
+    PROVIDER_MODEL_CATALOG,
+    create_llm,
+)
 from src.graph import open_graph
 from src.state import (
     CriterionScore,
@@ -197,6 +203,8 @@ def test_streamlit_guided_wizard_end_to_end_apptest(
     at = AppTest.from_file(PROJECT_ROOT / "app.py", default_timeout=45)
     at.run()
     assert not at.exception
+    assert at.selectbox(key="ui_llm_provider").value == "gemini"
+    assert at.selectbox(key="ui_model_choice_gemini").value == "gemini-3.8-flash"
     assert any(
         "Research Grant Proposal and Output Crafter" in md.value
         and "Developed by ARA" in md.value
@@ -286,9 +294,24 @@ def test_streamlit_guided_wizard_end_to_end_apptest(
 def test_multi_provider_llm_factory_no_env_leak(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+    monkeypatch.delenv("DASHSCOPE_API_KEY", raising=False)
 
-    gem_llm = create_llm(provider="gemini", model="gemini-2.5-flash", api_key="AIza-fake-test")
+    assert DEFAULT_GEMINI_MODEL == "gemini-3.8-flash"
+    assert PROVIDER_MODEL_CATALOG["gemini"][0] == "gemini-3.8-flash"
+    assert len(PROVIDER_MODEL_CATALOG["gemini"]) >= 15
+
+    gem_llm = create_llm(provider="gemini", api_key="AIza-fake-test")
+    assert "gemini-3.8-flash" in gem_llm.model
     assert gem_llm.with_structured_output(GrantAnalystOutput) is not None
+
+    ds_llm = create_llm(provider="deepseek", model="deepseek-v4-pro", api_key="sk-fake-deepseek")
+    assert getattr(ds_llm, "model_name", "") == "deepseek-v4-pro"
+    assert ds_llm.with_structured_output(GrantAnalystOutput) is not None
+
+    qwen_llm = create_llm(provider="qwen", model="qwen-max", api_key="sk-fake-qwen")
+    assert getattr(qwen_llm, "model_name", "") == "qwen-max"
+    assert qwen_llm.with_structured_output(GrantAnalystOutput) is not None
 
     oai_llm = create_llm(provider="openai", model="gpt-4o", api_key="sk-fake-openai-key")
     assert oai_llm.with_structured_output(GrantAnalystOutput) is not None
@@ -302,6 +325,8 @@ def test_multi_provider_llm_factory_no_env_leak(monkeypatch: pytest.MonkeyPatch)
     # Critical security guarantee: BYOK keys must NEVER leak into process-global os.environ
     assert "OPENAI_API_KEY" not in os.environ
     assert "ANTHROPIC_API_KEY" not in os.environ
+    assert "DEEPSEEK_API_KEY" not in os.environ
+    assert "DASHSCOPE_API_KEY" not in os.environ
 
 
 def test_cloud_mode_byok_enforcement_and_private_session_isolation(

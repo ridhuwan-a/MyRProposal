@@ -1,8 +1,8 @@
 # Deploying & Sharing Research Grant Proposal and Output Crafter (Developed by ARA)
 
 This app is pre-configured for **zero-cost multi-user cloud sharing**:
-- **Bring Your Own Key (BYOK):** Friends enter their own **Google Gemini**, **OpenAI**, or **Anthropic Claude** API key directly in the left sidebar (`st.session_state` memory only — never written to disk or shared across tabs).
-- **Model Selector:** Friends choose from curated models (`gemini-2.5-flash`, `gemini-2.5-pro`, `gpt-4o`, `gpt-4o-mini`, `claude-sonnet-4-5`, etc.) or type any **Custom Model ID**.
+- **Bring Your Own Key (BYOK):** Friends enter their own **Google Gemini**, **DeepSeek**, **Qwen (Alibaba DashScope)**, **OpenAI**, or **Anthropic Claude** API key directly in the left sidebar (`st.session_state` memory only — never written to disk or shared across tabs).
+- **Model Selector:** Defaults to **`gemini-3.8-flash`** alongside the full Google Gemini 4 / 3.8 / 3 / 2.5 / 2.0 / 1.5 catalog (plus a 1-click live Google API model refresher), **DeepSeek** (`deepseek-flash`, `deepseek-v4-pro`, etc.), **Qwen** (`qwen-max`, `qwen-plus`, `qwen-flash`, `qwen3.8-max`, etc. with region selector), **OpenAI**, **Anthropic**, and **Custom Model ID**.
 - **Private Per-Browser Sessions in Cloud:** On Streamlit Community Cloud (or whenever `APP_MODE=cloud` / no `.env` exists), every browser tab gets an isolated `workspace/sessions/<session_id>/` folder and private `checkpoints.db`, so friends never see each other's PDFs or proposals.
 - **Seamless Local Laptop Mode:** On your own laptop (where `.env` exists), the app automatically uses your `.env` key and displays your persistent `workspace/` projects.
 

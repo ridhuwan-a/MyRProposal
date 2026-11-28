@@ -11,12 +11,14 @@ import streamlit as st
 import src.ui.state_bridge as state_bridge
 from src.config import (
     CUSTOM_MODEL_SENTINEL,
+    DEFAULT_GEMINI_MODEL,
     PROJECT_ROOT,
     PROVIDER_KEY_URLS,
     PROVIDER_LABELS,
     PROVIDER_MODEL_CATALOG,
+    QWEN_REGION_ENDPOINTS,
     create_llm,
-    get_gemini_model_name,
+    fetch_google_gemini_models,
     get_workspace_root,
     has_local_env_key,
     is_shared_cloud_mode,
@@ -79,12 +81,14 @@ def _render_sidebar_model_and_key_selector(cloud_mode: bool) -> Callable[[], Any
             key="ui_llm_provider",
         )
 
-        catalog = PROVIDER_MODEL_CATALOG[provider]
+        if provider == "gemini" and "live_gemini_models" in st.session_state:
+            catalog = st.session_state["live_gemini_models"]
+        else:
+            catalog = PROVIDER_MODEL_CATALOG[provider]
+
         default_idx = 0
-        if provider == "gemini":
-            env_model = get_gemini_model_name()
-            if env_model in catalog:
-                default_idx = catalog.index(env_model)
+        if provider == "gemini" and DEFAULT_GEMINI_MODEL in catalog:
+            default_idx = catalog.index(DEFAULT_GEMINI_MODEL)
 
         model_choice = st.selectbox(
             "Model",
@@ -96,15 +100,27 @@ def _render_sidebar_model_and_key_selector(cloud_mode: bool) -> Callable[[], Any
         if model_choice == CUSTOM_MODEL_SENTINEL:
             custom_model = st.text_input(
                 "Custom Model ID",
-                placeholder="e.g., gemini-2.5-pro, o3-mini, claude-opus-4-0",
+                placeholder="e.g., gemini-3.8-flash, deepseek-v4-pro, qwen3.8-max",
                 key=f"ui_custom_model_{provider}",
             )
             resolved_model = custom_model.strip()
         else:
             resolved_model = model_choice
 
+        selected_base_url: Optional[str] = None
+        if provider == "qwen":
+            qwen_region = st.selectbox(
+                "Qwen DashScope Region",
+                options=list(QWEN_REGION_ENDPOINTS.keys()),
+                index=0,
+                key="ui_qwen_region",
+            )
+            selected_base_url = QWEN_REGION_ENDPOINTS[qwen_region]
+
         key_placeholder = {
             "gemini": "AIzaSy...",
+            "deepseek": "sk-...",
+            "qwen": "sk-...",
             "openai": "sk-...",
             "anthropic": "sk-ant-...",
         }[provider]
@@ -118,6 +134,23 @@ def _render_sidebar_model_and_key_selector(cloud_mode: bool) -> Callable[[], Any
         )
 
         local_has_key = (not cloud_mode) and has_local_env_key(provider)
+
+        if provider == "gemini" and (entered_key.strip() or local_has_key):
+            if st.button(
+                "🔄 Fetch All Live Google Models",
+                width="stretch",
+                key="btn_refresh_google_models",
+            ):
+                try:
+                    live_list = fetch_google_gemini_models(
+                        entered_key.strip() or None
+                    )
+                    st.session_state["live_gemini_models"] = live_list
+                    st.toast(f"Loaded {len(live_list) - 1} Google Gemini models!")
+                    st.rerun()
+                except Exception as exc:
+                    st.warning(f"Could not fetch live model list ({exc}). Using built-in Google catalog.")
+
         if entered_key.strip():
             st.caption(f"✅ Using your entered **{PROVIDER_LABELS[provider]}** key (`{resolved_model or 'custom'}`).")
         elif local_has_key:
@@ -130,7 +163,7 @@ def _render_sidebar_model_and_key_selector(cloud_mode: bool) -> Callable[[], Any
 
         if cloud_mode:
             st.info(
-                "🔒 **Private Browser Session:** Your API key & projects are visible only in this tab. Download your Overleaf `.zip` before closing.",
+                "🔒 **Private Browser Session:** Your API key & projects are visible only in this tab. Download your Word/PDF/Overleaf `.zip` before closing.",
             )
 
     def _build_session_llm() -> Any:
@@ -152,6 +185,7 @@ def _render_sidebar_model_and_key_selector(cloud_mode: bool) -> Callable[[], Any
             provider=provider,
             model=resolved_model,
             api_key=entered_key.strip() or None,
+            base_url=selected_base_url,
         )
 
     return _build_session_llm
