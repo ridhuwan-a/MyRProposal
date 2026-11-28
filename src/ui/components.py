@@ -13,6 +13,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import streamlit as st  # noqa: E402
 
+from src.config import PROJECT_ROOT  # noqa: E402
 from src.tools.document_exporter import (  # noqa: E402
     export_manuscript_docx_and_pdf,
     export_proposal_docx_and_pdf,
@@ -144,6 +145,23 @@ def render_hero_header(subtitle: Optional[str] = None) -> None:
         "</div>",
         unsafe_allow_html=True,
     )
+
+
+def render_user_guide_panel() -> None:
+    """Render an expandable User Guide & How-to-Use panel backed by `USER_GUIDE.md`."""
+    guide_path = PROJECT_ROOT / "USER_GUIDE.md"
+    if not guide_path.exists():
+        return
+    guide_text = guide_path.read_text(encoding="utf-8")
+    with st.expander("📖 User Guide & How to Use This App", expanded=False):
+        st.download_button(
+            label="⬇ Download User Guide (USER_GUIDE.md)",
+            data=guide_text.encode("utf-8"),
+            file_name="USER_GUIDE.md",
+            mime="text/markdown",
+            key="dl_user_guide_md",
+        )
+        st.markdown(guide_text)
 
 
 def render_phase_wizard_stepper(info: ProjectInspection) -> None:

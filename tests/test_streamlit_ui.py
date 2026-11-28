@@ -210,6 +210,7 @@ def test_streamlit_guided_wizard_end_to_end_apptest(
         and "Developed by ARA" in md.value
         for md in at.markdown
     )
+    assert any("User Guide" in md.value for md in at.markdown)
 
     # 1. Fill intake form using bundled sample_grant.pdf & launch pipeline
     at.checkbox(key="intake_use_sample_pdf").check()

@@ -30,6 +30,7 @@ from src.ui.components import (
     render_export_and_artifact_hub,
     render_hero_header,
     render_phase_wizard_stepper,
+    render_user_guide_panel,
 )
 from src.ui.state_bridge import (
     inspect_project,
@@ -539,6 +540,7 @@ def main() -> None:
 
     if not selected_pid:
         render_hero_header()
+        render_user_guide_panel()
         _render_new_project_intake(llm_resolver=llm_resolver)
         return
 
@@ -546,6 +548,7 @@ def main() -> None:
     render_hero_header(
         subtitle=f"Secret Project Token: {info.project_id}  •  Status: {info.badge}"
     )
+    render_user_guide_panel()
     render_phase_wizard_stepper(info)
 
     if info.active_checkpoint:
