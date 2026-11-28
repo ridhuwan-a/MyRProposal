@@ -1,4 +1,4 @@
-# Deploying & Sharing Academic Grant & Publication Studio
+# Deploying & Sharing Research Grant Proposal and Output Crafter (Developed by ARA)
 
 This app is pre-configured for **zero-cost multi-user cloud sharing**:
 - **Bring Your Own Key (BYOK):** Friends enter their own **Google Gemini**, **OpenAI**, or **Anthropic Claude** API key directly in the left sidebar (`st.session_state` memory only — never written to disk or shared across tabs).

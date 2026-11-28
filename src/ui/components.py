@@ -40,11 +40,30 @@ ACADEMIC_CSS = """
     margin-bottom: 1.2rem;
     box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
 }
+.agy-hero-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.25rem;
+}
 .agy-hero h1 {
     color: #FFFFFF !important;
     font-size: 1.55rem !important;
-    margin: 0 0 0.25rem 0 !important;
+    margin: 0 !important;
     font-weight: 700 !important;
+}
+.agy-dev-badge {
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    color: #F8FAFC !important;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    padding: 0.22rem 0.7rem;
+    border-radius: 999px;
+    white-space: nowrap;
 }
 .agy-hero p {
     color: #E2E8F0 !important;
@@ -113,10 +132,16 @@ def inject_academic_styles() -> None:
 def render_hero_header(subtitle: Optional[str] = None) -> None:
     sub = (
         subtitle
-        or "Human-in-the-Loop Multi-Agent System: Grant Call PDF → Verified Literature → Methodological Rigor → 3-Round Peer Review → Overleaf LaTeX & IMRaD Manuscript"
+        or "Human-in-the-Loop Multi-Agent System: Grant Call PDF → Verified Literature → Methodological Rigor → 3-Round Peer Review → Word, PDF, Overleaf LaTeX & IMRaD Manuscript"
     )
     st.markdown(
-        f'<div class="agy-hero"><h1>Academic Grant & Publication Studio</h1><p>{sub}</p></div>',
+        '<div class="agy-hero">'
+        '<div class="agy-hero-top">'
+        "<h1>Research Grant Proposal and Output Crafter</h1>"
+        '<span class="agy-dev-badge">Developed by ARA</span>'
+        "</div>"
+        f"<p>{sub}</p>"
+        "</div>",
         unsafe_allow_html=True,
     )
 

@@ -197,6 +197,11 @@ def test_streamlit_guided_wizard_end_to_end_apptest(
     at = AppTest.from_file(PROJECT_ROOT / "app.py", default_timeout=45)
     at.run()
     assert not at.exception
+    assert any(
+        "Research Grant Proposal and Output Crafter" in md.value
+        and "Developed by ARA" in md.value
+        for md in at.markdown
+    )
 
     # 1. Fill intake form using bundled sample_grant.pdf & launch pipeline
     at.checkbox(key="intake_use_sample_pdf").check()

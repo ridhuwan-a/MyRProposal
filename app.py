@@ -204,6 +204,9 @@ def _render_sidebar_project_switcher(
                     st.session_state["selected_project_id"] = proj.project_id
                     st.rerun()
 
+        st.divider()
+        st.caption("**Research Grant Proposal and Output Crafter**  \nDeveloped by ARA")
+
     return st.session_state["selected_project_id"]
 
 
@@ -408,7 +411,7 @@ def _render_new_project_intake(
 
 def main() -> None:
     st.set_page_config(
-        page_title="Academic Grant & Publication Studio",
+        page_title="Research Grant Proposal and Output Crafter | Developed by ARA",
         page_icon="🎓",
         layout="wide",
     )
