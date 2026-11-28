@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from src.tools.arxiv_client import search_arxiv
 from src.tools.crossref import search_crossref, verify_and_enrich_doi
+from src.tools.elsevier_scopus import search_scopus
 
 
 def main() -> None:
@@ -22,6 +23,13 @@ def main() -> None:
     for i, p in enumerate(ax_papers, 1):
         print(
             f"[{i}] {p.title[:80]} ({p.year}) | {p.venue} | key={p.bibtex_key}"
+        )
+
+    print(f"\n=== Testing Live Elsevier Scopus + DOI Abstract Enrichment: '{query}' ===")
+    sc_papers = search_scopus(query=query, limit=3)
+    for i, p in enumerate(sc_papers, 1):
+        print(
+            f"[{i}] {p.title[:80]} ({p.year}) | cites={p.citation_count} | abs_len={len(p.abstract)}"
         )
 
 

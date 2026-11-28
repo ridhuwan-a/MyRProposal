@@ -9,7 +9,7 @@ from typing import Annotated, Any, Literal, Optional, TypedDict
 from pydantic import BaseModel, Field, model_validator
 
 ApprovalStatus = Literal["pending", "approved", "revision_requested", "rejected"]
-LiteratureSourceAPI = Literal["semantic_scholar", "openalex", "crossref", "arxiv"]
+LiteratureSourceAPI = Literal["semantic_scholar", "openalex", "crossref", "arxiv", "scopus"]
 AimMode = Literal["guided", "fast_track"]
 ResearchParadigm = Literal["positivism", "interpretivism", "pragmatism"]
 SeedDocType = Literal["journal_article", "policy_blueprint", "statistical_report"]

@@ -10,6 +10,7 @@ import pytest
 from src.state import PaperRecord
 from src.tools.arxiv_client import parse_arxiv_atom_feed, search_arxiv
 from src.tools.crossref import clean_jats_abstract, search_crossref, verify_and_enrich_doi
+from src.tools.elsevier_scopus import search_scopus
 from src.tools.literature_search import (
     compute_source_stats,
     deduplicate_papers,
@@ -232,3 +233,69 @@ def test_arxiv_atom_parsing_and_journal_dedup_preference(
     assert stats["arxiv"] == 1
     assert stats["seed_pdf"] == 1
     assert stats["doi_verified"] == 1
+
+
+def test_elsevier_scopus_standard_search_with_crossref_abstract_enrichment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # 1. Without ELSEVIER_API_KEY -> returns [] cleanly
+    monkeypatch.delenv("ELSEVIER_API_KEY", raising=False)
+    assert search_scopus("equity crowdfunding") == []
+
+    # 2. With ELSEVIER_API_KEY -> fetches Scopus STANDARD entries & enriches abstract by DOI
+    monkeypatch.setenv("ELSEVIER_API_KEY", "fake-elsevier-key")
+
+    class _FakeScopusAndDoiClient:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            pass
+
+        def __enter__(self) -> "_FakeScopusAndDoiClient":
+            return self
+
+        def __exit__(self, *args: Any) -> None:
+            return None
+
+        def get(self, url: str, params: Any = None) -> httpx.Response:
+            if "api.elsevier.com" in url:
+                return httpx.Response(
+                    200,
+                    request=httpx.Request("GET", url),
+                    json={
+                        "search-results": {
+                            "entry": [
+                                {
+                                    "dc:identifier": "SCOPUS_ID:85199999999",
+                                    "dc:title": "Equity Crowdfunding Signaling in Emerging Markets",
+                                    "dc:creator": "Rostova E.",
+                                    "prism:publicationName": "Journal of Business Venturing",
+                                    "prism:coverDate": "2024-06-01",
+                                    "prism:doi": "10.1016/j.jbusvent.2024.106001",
+                                    "citedby-count": "38",
+                                }
+                            ]
+                        }
+                    },
+                )
+            if "api.crossref.org/works/" in url:
+                return httpx.Response(
+                    200,
+                    request=httpx.Request("GET", url),
+                    json={
+                        "message": {
+                            "abstract": "<jats:p>This Scopus-indexed empirical study investigates equity crowdfunding signaling across 450 MSMEs.</jats:p>"
+                        }
+                    },
+                )
+            return httpx.Response(404, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr("src.tools.elsevier_scopus.httpx.Client", _FakeScopusAndDoiClient)
+
+    papers = search_scopus("equity crowdfunding", limit=5)
+    assert len(papers) == 1
+    assert papers[0].source_api == "scopus"
+    assert papers[0].citation_count == 38
+    assert papers[0].doi == "10.1016/j.jbusvent.2024.106001"
+    assert papers[0].doi_verified is True
+    assert "Scopus-indexed empirical study" in papers[0].abstract
+    assert "journal = {Journal of Business Venturing}" in papers[0].bibtex
+

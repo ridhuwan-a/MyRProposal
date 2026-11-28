@@ -263,6 +263,12 @@ def get_openalex_api_key() -> Optional[str]:
     return key or None
 
 
+def get_elsevier_api_key() -> Optional[str]:
+    """Return the optional Elsevier Scopus API key if configured."""
+    key = get_setting("ELSEVIER_API_KEY")
+    return key or None
+
+
 def get_workspace_root(override_dir: Optional[str | Path] = None) -> Path:
     """Resolve and ensure the base workspace directory exists."""
     if override_dir:

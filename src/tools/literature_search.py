@@ -7,9 +7,11 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from typing import Any, Iterable, Optional
 
+from src.config import get_elsevier_api_key
 from src.state import PaperRecord
 from src.tools.arxiv_client import search_arxiv
 from src.tools.crossref import search_crossref, verify_and_enrich_doi
+from src.tools.elsevier_scopus import search_scopus
 from src.tools.openalex import search_openalex
 from src.tools.semantic_scholar import (
     SemanticScholarSearchError,
@@ -129,6 +131,7 @@ def compute_source_stats(
         "semantic_scholar": 0,
         "openalex": 0,
         "crossref": 0,
+        "scopus": 0,
         "arxiv": 0,
         "seed_pdf": len(list(seed_refs)),
         "doi_verified": 0,
@@ -183,9 +186,10 @@ def search_literature_batch(
     limit_per_query: int = 10,
     *,
     include_arxiv: bool = True,
+    include_scopus: bool = True,
     verify_dois: bool = True,
 ) -> list[PaperRecord]:
-    """Execute multiple queries across the 3-tier cascade + arXiv booster, deduplicate & verify DOIs."""
+    """Execute multiple queries across S2/OpenAlex/Crossref + Scopus (if key set) + arXiv booster."""
     query_list = [q.strip() for q in queries if q and q.strip()]
     primary_collected: list[PaperRecord] = []
     for q in query_list:
@@ -197,6 +201,13 @@ def search_literature_batch(
                 verify_dois=False,
             )
         )
+
+    if include_scopus and query_list and get_elsevier_api_key():
+        for q in query_list[:2]:
+            try:
+                primary_collected.extend(search_scopus(query=q, limit=5))
+            except Exception:
+                continue
 
     arxiv_collected: list[PaperRecord] = []
     if include_arxiv and query_list:
