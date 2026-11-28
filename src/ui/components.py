@@ -130,8 +130,17 @@ def render_phase_wizard_stepper(info: ProjectInspection) -> None:
         if (
             (num == 1 and info.has_phase1_files and info.wizard_step > 1)
             or (num == 2 and info.has_phase2_files and info.wizard_step > 2)
-            or (num == 3 and info.has_proposal_tex and info.wizard_step >= 3 and info.active_checkpoint != "hitl_approve_final_proposal")
-            or (num == 4 and info.has_manuscript_tex and info.active_checkpoint != "hitl_approve_manuscript")
+            or (
+                num == 3
+                and info.has_proposal_tex
+                and info.wizard_step >= 3
+                and info.active_checkpoint != "hitl_approve_final_proposal"
+            )
+            or (
+                num == 4
+                and info.has_manuscript_tex
+                and info.active_checkpoint != "hitl_approve_manuscript"
+            )
         ):
             cls = "done"
             tag = f"Step {num} • Complete"
@@ -245,6 +254,19 @@ def render_figures_gallery(
                     )
 
 
+def _resolve_llm_or_show_error(
+    llm_resolver: Optional[Callable[[], Any]],
+) -> tuple[bool, Optional[Any]]:
+    """Invoke `llm_resolver()` safely, showing a friendly `st.error` if the user forgot their API key."""
+    if llm_resolver is None:
+        return True, None
+    try:
+        return True, llm_resolver()
+    except ValueError as exc:
+        st.error(str(exc))
+        return False, None
+
+
 def _render_dual_mode_hitl_markdown_gate(
     *,
     info: ProjectInspection,
@@ -254,6 +276,9 @@ def _render_dual_mode_hitl_markdown_gate(
     approve_button_label: str,
     feedback_placeholder: str,
     use_phase4: bool = False,
+    llm_resolver: Optional[Callable[[], Any]] = None,
+    workspace_dir: Optional[str | Path] = None,
+    db_path: Optional[str | Path] = None,
     graph_opener: Optional[Callable[..., Any]] = None,
 ) -> None:
     """Reusable Dual-Mode HITL Gate: Preview OR Direct Edit Markdown + AI Refinement + Approve."""
@@ -285,7 +310,12 @@ def _render_dual_mode_hitl_markdown_gate(
             f"Save Direct Edits to {markdown_filename}",
             key=f"save_btn_{info.project_id}_{markdown_filename}",
         ):
-            save_direct_markdown_file(info.project_id, markdown_filename, new_text)
+            save_direct_markdown_file(
+                info.project_id,
+                markdown_filename,
+                new_text,
+                workspace_dir=workspace_dir,
+            )
             st.success(f"Saved manual edits to `{markdown_filename}`.")
             st.rerun()
     else:
@@ -303,14 +333,30 @@ def _render_dual_mode_hitl_markdown_gate(
             width="stretch",
             key=f"approve_{info.project_id}_{markdown_filename}",
         ):
+            # Approving Gate 4 or Gate 5 runs pure deterministic LaTeX export (no LLM call needed!)
+            needs_llm = markdown_filename not in {"proposal_final.md", "manuscript_imrad.md"}
+            resolved_llm: Optional[Any] = None
+            if needs_llm:
+                ok, resolved_llm = _resolve_llm_or_show_error(llm_resolver)
+                if not ok:
+                    return
+
             if edited_md_value is not None and edited_md_value.strip() != current_md.strip():
-                save_direct_markdown_file(info.project_id, markdown_filename, edited_md_value)
+                save_direct_markdown_file(
+                    info.project_id,
+                    markdown_filename,
+                    edited_md_value,
+                    workspace_dir=workspace_dir,
+                )
             latest_disk_md = _read_text_safe(md_path)
             with st.status("Advancing pipeline...", expanded=True) as status:
                 logs = resume_project_checkpoint(
                     info.project_id,
                     {"approved": True, "edited_markdown": latest_disk_md},
                     use_phase4=use_phase4,
+                    llm=resolved_llm,
+                    workspace_dir=workspace_dir,
+                    db_path=db_path,
                     graph_opener=graph_opener,
                 )
                 if logs.strip():
@@ -333,8 +379,16 @@ def _render_dual_mode_hitl_markdown_gate(
             if not feedback_txt.strip():
                 st.warning("Please enter refinement instructions first.")
             else:
+                ok, resolved_llm = _resolve_llm_or_show_error(llm_resolver)
+                if not ok:
+                    return
                 if edited_md_value is not None and edited_md_value.strip() != current_md.strip():
-                    save_direct_markdown_file(info.project_id, markdown_filename, edited_md_value)
+                    save_direct_markdown_file(
+                        info.project_id,
+                        markdown_filename,
+                        edited_md_value,
+                        workspace_dir=workspace_dir,
+                    )
                 latest_disk_md = _read_text_safe(md_path)
                 with st.status("Refining artifact based on your feedback...", expanded=True) as status:
                     logs = resume_project_checkpoint(
@@ -345,6 +399,9 @@ def _render_dual_mode_hitl_markdown_gate(
                             "edited_markdown": latest_disk_md,
                         },
                         use_phase4=use_phase4,
+                        llm=resolved_llm,
+                        workspace_dir=workspace_dir,
+                        db_path=db_path,
                         graph_opener=graph_opener,
                     )
                     if logs.strip():
@@ -356,6 +413,9 @@ def _render_dual_mode_hitl_markdown_gate(
 def render_active_hitl_gate(
     info: ProjectInspection,
     *,
+    llm_resolver: Optional[Callable[[], Any]] = None,
+    workspace_dir: Optional[str | Path] = None,
+    db_path: Optional[str | Path] = None,
     graph_opener: Optional[Callable[..., Any]] = None,
 ) -> None:
     """Render the currently paused HITL checkpoint action card (Checkpoints 1..5)."""
@@ -393,7 +453,9 @@ def render_active_hitl_gate(
                 "Editing `ideas.md`", value=ideas_md, height=260, key=f"ta_ideas_{info.project_id}"
             )
             if st.button("Save `ideas.md`", key=f"save_ideas_{info.project_id}"):
-                save_direct_markdown_file(info.project_id, "ideas.md", updated_ideas)
+                save_direct_markdown_file(
+                    info.project_id, "ideas.md", updated_ideas, workspace_dir=workspace_dir
+                )
                 st.success("Saved `ideas.md`.")
 
         options = [
@@ -416,6 +478,9 @@ def render_active_hitl_gate(
             type="primary",
             key=f"confirm_idea_{info.project_id}",
         ):
+            ok, resolved_llm = _resolve_llm_or_show_error(llm_resolver)
+            if not ok:
+                return
             if selected_label.startswith("Custom Project Idea"):
                 if not mod_text.strip():
                     st.warning("Please describe your custom project idea in the box above.")
@@ -433,7 +498,12 @@ def render_active_hitl_gate(
                 expanded=True,
             ) as status:
                 logs = resume_project_checkpoint(
-                    info.project_id, resume_val, graph_opener=graph_opener
+                    info.project_id,
+                    resume_val,
+                    llm=resolved_llm,
+                    workspace_dir=workspace_dir,
+                    db_path=db_path,
+                    graph_opener=graph_opener,
                 )
                 if logs.strip():
                     st.code(logs, language="text")
@@ -449,6 +519,9 @@ def render_active_hitl_gate(
             markdown_filename="research_gap.md",
             approve_button_label="Approve Gaps & Run Research Architect (Agent 3)",
             feedback_placeholder="e.g., Sharpen GAP-1 around ASEAN regulatory sandboxes and longitudinal survival...",
+            llm_resolver=llm_resolver,
+            workspace_dir=workspace_dir,
+            db_path=db_path,
             graph_opener=graph_opener,
         )
 
@@ -462,6 +535,9 @@ def render_active_hitl_gate(
             markdown_filename="research_design.md",
             approve_button_label="Approve Design -> Draft & Run 3-Round Review (Agents 4 & 5)",
             feedback_placeholder="e.g., Add Callaway-Sant'Anna staggered DiD robustness check to RO2...",
+            llm_resolver=llm_resolver,
+            workspace_dir=workspace_dir,
+            db_path=db_path,
             graph_opener=graph_opener,
         )
 
@@ -474,6 +550,9 @@ def render_active_hitl_gate(
             markdown_filename="proposal_final.md",
             approve_button_label="Approve & Export Overleaf LaTeX Bundle (Agent 6a)",
             feedback_placeholder="e.g., Emphasize open-source policy toolkit adoption in the Executive Summary...",
+            llm_resolver=llm_resolver,
+            workspace_dir=workspace_dir,
+            db_path=db_path,
             graph_opener=graph_opener,
         )
 
@@ -487,6 +566,9 @@ def render_active_hitl_gate(
             approve_button_label="Approve & Export IMRaD Overleaf Bundle (Agent 6b)",
             feedback_placeholder="e.g., Expand subgroup heterogeneity discussion in Section 4...",
             use_phase4=True,
+            llm_resolver=llm_resolver,
+            workspace_dir=workspace_dir,
+            db_path=db_path,
             graph_opener=graph_opener,
         )
 
@@ -562,12 +644,14 @@ def render_phase3_review_analytics(info: ProjectInspection) -> None:
 def render_export_and_artifact_hub(
     info: ProjectInspection,
     *,
+    llm_resolver: Optional[Callable[[], Any]] = None,
+    workspace_dir: Optional[str | Path] = None,
+    db_path: Optional[str | Path] = None,
     graph_opener: Optional[Callable[..., Any]] = None,
 ) -> None:
     """Render completed deliverables, draft version switcher, figure gallery, .tex preview, & Step 4 card."""
     pdir = info.project_dir
 
-    # Prominent 1-Click Export Download Bar if Phase 3 or Phase 4 outputs exist
     dl_items: list[tuple[str, Path, str]] = []
     if (pdir / "proposal_overleaf_bundle.zip").exists():
         dl_items.append(
@@ -583,6 +667,8 @@ def render_export_and_artifact_hub(
         )
     if (pdir / "manuscript.tex").exists():
         dl_items.append(("📄 manuscript.tex", pdir / "manuscript.tex", "application/x-tex"))
+    if (pdir / "manuscript.pdf").exists():
+        dl_items.append(("📕 manuscript.pdf", pdir / "manuscript.pdf", "application/pdf"))
 
     if dl_items:
         st.subheader("1-Click Overleaf & LaTeX Downloads")
@@ -598,7 +684,6 @@ def render_export_and_artifact_hub(
                     key=f"hub_dl_{info.project_id}_{path.name}",
                 )
 
-    # Continuation triggers for legacy/completed intermediate phases when no HITL gate is paused
     if info.active_checkpoint is None:
         if info.has_phase1_files and not info.has_phase2_files:
             with st.container(border=True):
@@ -608,8 +693,18 @@ def render_export_and_artifact_hub(
                     type="primary",
                     key=f"adv_p2_{info.project_id}",
                 ):
+                    ok, resolved_llm = _resolve_llm_or_show_error(llm_resolver)
+                    if not ok:
+                        return
                     with st.status("Running Agent 3 (Research Architect & 300-DPI Figures)...", expanded=True):
-                        advance_completed_phase(info.project_id, 2, graph_opener=graph_opener)
+                        advance_completed_phase(
+                            info.project_id,
+                            2,
+                            llm=resolved_llm,
+                            workspace_dir=workspace_dir,
+                            db_path=db_path,
+                            graph_opener=graph_opener,
+                        )
                     st.rerun()
         elif info.has_phase2_files and not info.has_proposal_tex:
             with st.container(border=True):
@@ -619,14 +714,23 @@ def render_export_and_artifact_hub(
                     type="primary",
                     key=f"adv_p3_{info.project_id}",
                 ):
+                    ok, resolved_llm = _resolve_llm_or_show_error(llm_resolver)
+                    if not ok:
+                        return
                     with st.status("Running 3-Round Grant Review Committee...", expanded=True) as status:
-                        logs = advance_completed_phase(info.project_id, 3, graph_opener=graph_opener)
+                        logs = advance_completed_phase(
+                            info.project_id,
+                            3,
+                            llm=resolved_llm,
+                            workspace_dir=workspace_dir,
+                            db_path=db_path,
+                            graph_opener=graph_opener,
+                        )
                         if logs.strip():
                             st.code(logs, language="text")
                         status.update(label="3-Round Review Complete!", state="complete")
                     st.rerun()
 
-    # Step 4 On-Demand IMRaD Journal Manuscript Converter Card (available once proposal draft exists!)
     if info.active_checkpoint is None and (info.has_proposal_tex or info.has_phase2_files):
         with st.container(border=True):
             st.markdown("### Step 4 — On-Demand IMRaD Journal Manuscript Converter (Agent 6b)")
@@ -659,7 +763,12 @@ def render_export_and_artifact_hub(
                 else "Convert Project to IMRaD Journal Manuscript"
             )
             if st.button(btn_lbl, type="primary", key=f"run_p4_{info.project_id}"):
-                file_notes = extract_uploaded_results_notes(info.project_id, results_upload)
+                ok, resolved_llm = _resolve_llm_or_show_error(llm_resolver)
+                if not ok:
+                    return
+                file_notes = extract_uploaded_results_notes(
+                    info.project_id, results_upload, workspace_dir=workspace_dir
+                )
                 combined_notes = "\n\n".join(
                     part for part in (file_notes.strip(), inline_notes.strip()) if part
                 )
@@ -672,6 +781,9 @@ def render_export_and_artifact_hub(
                         4,
                         target_journal=target_journal,
                         research_outputs_notes=combined_notes,
+                        llm=resolved_llm,
+                        workspace_dir=workspace_dir,
+                        db_path=db_path,
                         graph_opener=graph_opener,
                     )
                     if logs.strip():
@@ -692,7 +804,6 @@ def render_export_and_artifact_hub(
         ]
     )
 
-    # Tab 0: Draft Version Switcher
     with tabs[0]:
         draft_candidates = [
             ("Final Proposal (`proposal_final.md`)", pdir / "proposal_final.md"),
@@ -713,7 +824,6 @@ def render_export_and_artifact_hub(
         else:
             st.info("Proposal drafts will appear here once Phase 2 completes.")
 
-    # Tab 1: 3-Round Scorecard
     with tabs[1]:
         if info.review_history and info.active_checkpoint != "hitl_approve_final_proposal":
             render_phase3_review_analytics(info)
@@ -722,11 +832,9 @@ def render_export_and_artifact_hub(
         else:
             st.info("3-round review analytics will appear here once Phase 3 runs.")
 
-    # Tab 2: 300-DPI Figures
     with tabs[2]:
         render_figures_gallery(pdir, include_manuscript_fig=True, key_prefix="explorer")
 
-    # Tab 3: LaTeX & BibTeX Source
     with tabs[3]:
         src_subtabs = st.tabs(["proposal.tex", "references.bib", "manuscript.tex"])
         with src_subtabs[0]:
@@ -748,7 +856,6 @@ def render_export_and_artifact_hub(
             else:
                 st.info("`manuscript.tex` not exported yet.")
 
-    # Tab 4: Phase 1 & 2 Foundations
     with tabs[4]:
         f_sub = st.tabs(
             ["Grant Rubric", "Candidate Ideas", "Literature Review", "Research Gaps", "Research Design"]
@@ -767,7 +874,6 @@ def render_export_and_artifact_hub(
         with f_sub[4]:
             st.markdown(_read_text_safe(pdir / "research_design.md") or "_No research_design.md yet._")
 
-    # Tab 5: IMRaD Manuscript
     with tabs[5]:
         if (pdir / "manuscript_imrad.md").exists():
             st.markdown(_read_text_safe(pdir / "manuscript_imrad.md"))

@@ -6,11 +6,13 @@ import io
 from pathlib import Path
 from typing import Any
 
+import os
+
 import pytest
 from streamlit.testing.v1 import AppTest
 
 import src.ui.state_bridge as state_bridge
-from src.config import PROJECT_ROOT
+from src.config import CUSTOM_MODEL_SENTINEL, PROJECT_ROOT, create_llm
 from src.graph import open_graph
 from src.state import (
     CriterionScore,
@@ -270,3 +272,89 @@ def test_streamlit_guided_wizard_end_to_end_apptest(
     assert info_p4_done.badge == "IMRaD Ready"
     assert (ws / "ui_e2e_proj" / "manuscript.tex").exists()
     assert (ws / "ui_e2e_proj" / "manuscript_overleaf_bundle.zip").exists()
+
+
+def test_multi_provider_llm_factory_no_env_leak(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+
+    gem_llm = create_llm(provider="gemini", model="gemini-2.5-flash", api_key="AIza-fake-test")
+    assert gem_llm.with_structured_output(GrantAnalystOutput) is not None
+
+    oai_llm = create_llm(provider="openai", model="gpt-4o", api_key="sk-fake-openai-key")
+    assert oai_llm.with_structured_output(GrantAnalystOutput) is not None
+    assert oai_llm.with_structured_output(ResearchDesign) is not None
+
+    ant_llm = create_llm(
+        provider="anthropic", model="claude-sonnet-4-5", api_key="sk-ant-fake-key"
+    )
+    assert ant_llm.with_structured_output(GrantAnalystOutput) is not None
+
+    # Critical security guarantee: BYOK keys must NEVER leak into process-global os.environ
+    assert "OPENAI_API_KEY" not in os.environ
+    assert "ANTHROPIC_API_KEY" not in os.environ
+
+
+def test_cloud_mode_byok_enforcement_and_private_session_isolation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ws = tmp_path / "workspace"
+    ws.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("WORKSPACE_DIR", str(ws))
+    monkeypatch.setenv("APP_MODE", "cloud")
+
+    # 1. Without entering an API key in cloud mode, clicking Launch shows a friendly error
+    monkeypatch.setattr(state_bridge, "DEFAULT_GRAPH_OPENER", None)
+    at_unauth = AppTest.from_file(PROJECT_ROOT / "app.py", default_timeout=30)
+    at_unauth.run()
+    assert not at_unauth.exception
+    at_unauth.checkbox(key="intake_use_sample_pdf").check()
+    at_unauth.text_input(key="intake_domain").set_value("fintech")
+    at_unauth.button(key="btn_launch_pipeline").click()
+    at_unauth.run()
+    assert not at_unauth.exception
+    assert any("API key" in err.value for err in at_unauth.error)
+
+    # 2. Friend A selects OpenAI + Custom Model ID + enters own key -> isolated session folder
+    mock_llm = FullPipelineMockLLM()
+    captured_llms: list[Any] = []
+
+    def _cloud_mock_opener(*, db_path: Any = None, max_phase: int = 3, llm: Any = None, **_: Any):
+        captured_llms.append(llm)
+        return open_graph(
+            db_path=db_path,
+            llm=mock_llm,
+            search_fn=lambda qs, lim: _verified_papers(),
+            max_phase=max_phase,
+            compile_pdf=False,
+        )
+
+    monkeypatch.setattr(state_bridge, "DEFAULT_GRAPH_OPENER", _cloud_mock_opener)
+
+    friend_a = AppTest.from_file(PROJECT_ROOT / "app.py", default_timeout=45)
+    friend_a.run()
+    friend_a.selectbox(key="ui_llm_provider").set_value("openai")
+    friend_a.run()
+    friend_a.selectbox(key="ui_model_choice_openai").set_value(CUSTOM_MODEL_SENTINEL)
+    friend_a.run()
+    friend_a.text_input(key="ui_custom_model_openai").set_value("gpt-4.1-mini")
+    friend_a.text_input(key="ui_api_key_openai").set_value("sk-friend-a-private-key")
+    friend_a.checkbox(key="intake_use_sample_pdf").check()
+    friend_a.text_input(key="intake_domain").set_value("islamic fintech")
+    friend_a.text_input(key="intake_custom_pid").set_value("friend_a_secret_proj")
+    friend_a.button(key="btn_launch_pipeline").click()
+    friend_a.run()
+    assert not friend_a.exception
+
+    session_a_id = friend_a.session_state["browser_session_id"]
+    assert (ws / "sessions" / session_a_id / "friend_a_secret_proj" / "ideas.md").exists()
+    assert any(obj is not None and getattr(obj, "model_name", "") == "gpt-4.1-mini" for obj in captured_llms)
+
+    # 3. Friend B opens a brand-new browser tab -> gets a different session ID & CANNOT see Friend A's project or key
+    friend_b = AppTest.from_file(PROJECT_ROOT / "app.py", default_timeout=30)
+    friend_b.run()
+    assert not friend_b.exception
+    session_b_id = friend_b.session_state["browser_session_id"]
+    assert session_b_id != session_a_id
+    sidebar_button_labels = [b.label for b in friend_b.sidebar.button]
+    assert not any("friend_a_secret_proj" in lbl for lbl in sidebar_button_labels)

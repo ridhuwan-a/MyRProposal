@@ -27,16 +27,32 @@ from src.tools.pdf_parser import extract_text_from_pdf
 DEFAULT_GRAPH_OPENER: Optional[Callable[..., Any]] = None
 
 
+def _resolve_db_path(
+    *,
+    db_path: Optional[str | Path] = None,
+    workspace_dir: Optional[str | Path] = None,
+) -> Path:
+    if db_path is not None:
+        p = Path(db_path)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        return p
+    if workspace_dir is not None:
+        ws = get_workspace_root(workspace_dir)
+        return ws / "checkpoints.db"
+    return get_checkpoint_db_path()
+
+
 def _open_configured_graph(
     *,
     db_path: Path,
     max_phase: int = 3,
+    llm: Optional[Any] = None,
     graph_opener: Optional[Callable[..., Any]] = None,
 ):
     opener = graph_opener or DEFAULT_GRAPH_OPENER
     if opener is not None:
-        return opener(db_path=db_path, max_phase=max_phase)
-    return open_graph(db_path=db_path, max_phase=max_phase)
+        return opener(db_path=db_path, max_phase=max_phase, llm=llm)
+    return open_graph(db_path=db_path, max_phase=max_phase, llm=llm)
 
 
 @dataclass
@@ -66,9 +82,14 @@ def make_project_id(domain: str, pdf_filename: str) -> str:
     return f"{slug}_{ts}"
 
 
-def save_uploaded_grant_pdf(project_id: str, uploaded_file: Any) -> Path:
-    """Persist an uploaded Grant Call PDF inside `workspace/<project_id>/inputs/`."""
-    proj_dir = get_project_workspace(project_id)
+def save_uploaded_grant_pdf(
+    project_id: str,
+    uploaded_file: Any,
+    *,
+    workspace_dir: Optional[str | Path] = None,
+) -> Path:
+    """Persist an uploaded Grant Call PDF inside `<workspace_dir>/<project_id>/inputs/`."""
+    proj_dir = get_project_workspace(project_id, workspace_dir=workspace_dir)
     inputs_dir = proj_dir / "inputs"
     inputs_dir.mkdir(parents=True, exist_ok=True)
     safe_name = re.sub(r"[^A-Za-z0-9_.-]+", "_", uploaded_file.name or "grant_call.pdf")
@@ -79,11 +100,16 @@ def save_uploaded_grant_pdf(project_id: str, uploaded_file: Any) -> Path:
     return dest
 
 
-def save_uploaded_seed_pdfs(project_id: str, uploaded_files: list[Any]) -> Optional[Path]:
-    """Persist multi-uploaded Seed Reference PDFs inside `workspace/<project_id>/seed_refs/`."""
+def save_uploaded_seed_pdfs(
+    project_id: str,
+    uploaded_files: list[Any],
+    *,
+    workspace_dir: Optional[str | Path] = None,
+) -> Optional[Path]:
+    """Persist multi-uploaded Seed Reference PDFs inside `<workspace_dir>/<project_id>/seed_refs/`."""
     if not uploaded_files:
         return None
-    proj_dir = get_project_workspace(project_id)
+    proj_dir = get_project_workspace(project_id, workspace_dir=workspace_dir)
     seed_dir = proj_dir / "seed_refs"
     seed_dir.mkdir(parents=True, exist_ok=True)
     saved_any = False
@@ -96,11 +122,16 @@ def save_uploaded_seed_pdfs(project_id: str, uploaded_files: list[Any]) -> Optio
     return seed_dir if saved_any else None
 
 
-def extract_uploaded_results_notes(project_id: str, uploaded_file: Any) -> str:
+def extract_uploaded_results_notes(
+    project_id: str,
+    uploaded_file: Any,
+    *,
+    workspace_dir: Optional[str | Path] = None,
+) -> str:
     """Persist and extract plain-text research findings from `.pdf`, `.md`, `.txt`, `.csv`, or `.json`."""
     if uploaded_file is None:
         return ""
-    proj_dir = get_project_workspace(project_id)
+    proj_dir = get_project_workspace(project_id, workspace_dir=workspace_dir)
     inputs_dir = proj_dir / "inputs"
     inputs_dir.mkdir(parents=True, exist_ok=True)
     safe_name = re.sub(r"[^A-Za-z0-9_.-]+", "_", uploaded_file.name or "results.txt")
@@ -139,20 +170,22 @@ def _load_review_history_from_disk(project_dir: Path) -> list[dict[str, Any]]:
 def inspect_project(
     project_id: str,
     *,
+    workspace_dir: Optional[str | Path] = None,
+    db_path: Optional[str | Path] = None,
     graph_opener: Optional[Callable[..., Any]] = None,
 ) -> ProjectInspection:
     """Inspect a project's live HITL state and workspace artifacts."""
-    proj_dir = get_project_workspace(project_id)
-    db_path = get_checkpoint_db_path()
+    proj_dir = get_project_workspace(project_id, workspace_dir=workspace_dir)
+    resolved_db = _resolve_db_path(db_path=db_path, workspace_dir=workspace_dir)
 
     active_ckpt: Optional[str] = None
     intr_payload: dict[str, Any] = {}
     values: dict[str, Any] = {}
 
-    if db_path.exists():
+    if resolved_db.exists():
         try:
             with _open_configured_graph(
-                db_path=db_path, max_phase=4, graph_opener=graph_opener
+                db_path=resolved_db, max_phase=4, graph_opener=graph_opener
             ) as graph:
                 snap = graph.get_state({"configurable": {"thread_id": project_id}})
                 if snap and snap.values:
@@ -172,7 +205,6 @@ def inspect_project(
 
     review_hist = list(values.get("review_history") or []) or _load_review_history_from_disk(proj_dir)
 
-    # Determine current wizard step (1..4) and human-readable badge
     if active_ckpt == "hitl_select_idea":
         step, badge = 1, "HITL 1: Select Idea"
     elif active_ckpt == "hitl_approve_gap":
@@ -218,25 +250,40 @@ def inspect_project(
 
 def list_workspace_projects(
     *,
+    workspace_dir: Optional[str | Path] = None,
+    db_path: Optional[str | Path] = None,
     graph_opener: Optional[Callable[..., Any]] = None,
 ) -> list[ProjectInspection]:
-    """List all non-empty project directories in `workspace/`, newest first."""
-    ws_root = get_workspace_root()
+    """List all non-empty project directories in `<workspace_dir>/`, newest first."""
+    ws_root = get_workspace_root(workspace_dir)
     inspections: list[ProjectInspection] = []
     for child in ws_root.iterdir():
-        if not child.is_dir() or child.name.startswith("."):
+        if not child.is_dir() or child.name.startswith(".") or child.name == "sessions":
             continue
         if not any(child.iterdir()):
             continue
-        inspections.append(inspect_project(child.name, graph_opener=graph_opener))
+        inspections.append(
+            inspect_project(
+                child.name,
+                workspace_dir=ws_root,
+                db_path=db_path,
+                graph_opener=graph_opener,
+            )
+        )
 
     inspections.sort(key=lambda item: item.last_modified, reverse=True)
     return inspections
 
 
-def save_direct_markdown_file(project_id: str, filename: str, content: str) -> Path:
+def save_direct_markdown_file(
+    project_id: str,
+    filename: str,
+    content: str,
+    *,
+    workspace_dir: Optional[str | Path] = None,
+) -> Path:
     """Overwrite a Markdown artifact on disk when edited via 'Direct Edit Markdown'."""
-    proj_dir = get_project_workspace(project_id)
+    proj_dir = get_project_workspace(project_id, workspace_dir=workspace_dir)
     target = proj_dir / filename
     target.write_text(content.strip() + "\n", encoding="utf-8")
     return target
@@ -245,19 +292,29 @@ def save_direct_markdown_file(project_id: str, filename: str, content: str) -> P
 def run_new_project_until_pause(
     initial_state: GraphState,
     *,
+    llm: Optional[Any] = None,
+    workspace_dir: Optional[str | Path] = None,
+    db_path: Optional[str | Path] = None,
     graph_opener: Optional[Callable[..., Any]] = None,
 ) -> str:
     """Start a new Phase 1->3 grant project and run until the first HITL pause."""
-    db_path = get_checkpoint_db_path()
-    project_id = initial_state["project_id"]
+    resolved_db = _resolve_db_path(db_path=db_path, workspace_dir=workspace_dir)
+    state_copy: GraphState = dict(initial_state)  # type: ignore[assignment]
+    if workspace_dir is not None and not state_copy.get("workspace_dir"):
+        state_copy["workspace_dir"] = str(get_workspace_root(workspace_dir))
+
+    project_id = state_copy["project_id"]
     config = {"configurable": {"thread_id": project_id}}
 
     buf = io.StringIO()
     with redirect_stdout(buf):
         with _open_configured_graph(
-            db_path=db_path, max_phase=3, graph_opener=graph_opener
+            db_path=resolved_db,
+            max_phase=3,
+            llm=llm,
+            graph_opener=graph_opener,
         ) as graph:
-            graph.invoke(initial_state, config=config)
+            graph.invoke(state_copy, config=config)
     return buf.getvalue()
 
 
@@ -266,17 +323,21 @@ def resume_project_checkpoint(
     resume_payload: Any,
     *,
     use_phase4: bool = False,
+    llm: Optional[Any] = None,
+    workspace_dir: Optional[str | Path] = None,
+    db_path: Optional[str | Path] = None,
     graph_opener: Optional[Callable[..., Any]] = None,
 ) -> str:
     """Resume an active HITL `interrupt()` checkpoint via `Command(resume=...)`."""
-    db_path = get_checkpoint_db_path()
+    resolved_db = _resolve_db_path(db_path=db_path, workspace_dir=workspace_dir)
     config = {"configurable": {"thread_id": project_id}}
 
     buf = io.StringIO()
     with redirect_stdout(buf):
         with _open_configured_graph(
-            db_path=db_path,
+            db_path=resolved_db,
             max_phase=4 if use_phase4 else 3,
+            llm=llm,
             graph_opener=graph_opener,
         ) as graph:
             graph.invoke(Command(resume=resume_payload), config=config)
@@ -289,17 +350,21 @@ def advance_completed_phase(
     *,
     target_journal: str = "",
     research_outputs_notes: str = "",
+    llm: Optional[Any] = None,
+    workspace_dir: Optional[str | Path] = None,
+    db_path: Optional[str | Path] = None,
     graph_opener: Optional[Callable[..., Any]] = None,
 ) -> str:
     """Advance a disk/checkpoint-completed Phase 1, 2, or 3 project into Phase 2, 3, or 4."""
-    db_path = get_checkpoint_db_path()
+    resolved_db = _resolve_db_path(db_path=db_path, workspace_dir=workspace_dir)
     config = {"configurable": {"thread_id": project_id}}
 
     buf = io.StringIO()
     with redirect_stdout(buf):
         with _open_configured_graph(
-            db_path=db_path,
+            db_path=resolved_db,
             max_phase=4 if target_phase == 4 else 3,
+            llm=llm,
             graph_opener=graph_opener,
         ) as graph:
             snap = graph.get_state(config)
@@ -314,7 +379,7 @@ def advance_completed_phase(
                     )
                     graph.invoke(None, config=config)
                 else:
-                    p1_state = load_phase1_workspace_state(project_id)
+                    p1_state = load_phase1_workspace_state(project_id, workspace_dir=workspace_dir)
                     graph.invoke(p1_state, config=config)
 
             elif target_phase == 3:
@@ -326,7 +391,7 @@ def advance_completed_phase(
                     )
                     graph.invoke(None, config=config)
                 else:
-                    p2_state = load_phase2_workspace_state(project_id)
+                    p2_state = load_phase2_workspace_state(project_id, workspace_dir=workspace_dir)
                     graph.invoke(p2_state, config=config)
 
             elif target_phase == 4:
@@ -343,6 +408,7 @@ def advance_completed_phase(
                 else:
                     p3_state = load_phase3_workspace_state(
                         project_id,
+                        workspace_dir=workspace_dir,
                         target_journal=target_journal,
                         research_outputs_notes=research_outputs_notes,
                     )

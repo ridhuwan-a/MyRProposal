@@ -1,0 +1,300 @@
+{
+  "problem_statement": "Higher education institutions worldwide allocate substantial capital toward entrepreneurship curricula and campus incubation ecosystems, yet scholarly evaluation remains severely impaired by three structural deficits. First, as documented in systematic reviews, over 80% of empirical assessments remain constrained by static, cross-sectional pre- and post-test designs that measure subjective entrepreneurial intentions rather than actual venture gestation milestones and durable competency retention \\cite{nabi2016impact, huangsaad2018entrepreneurship, fayolle2006assessing}. Grounding evaluations predominantly in the Theory of Planned Behaviour captures short-term cognitive attitudes while obscuring the critical behavioral transition from intent to nascent venture creation \\cite{rauch2014putting, shehhi2026effect, koape2024effect}. Second, there exists an acute empirical and operational decoupling between formal experiential classroom curricula and university business incubators; while experiential pedagogies build foundational human capital \\cite{lackeus2020comparing, kozlinska2020entrepreneurial, kamaruzaman2026entrepreneurial}, campus incubators frequently operate in isolated structural silos without formalized tracking pipelines to evaluate whether curricular competency gains translate into incubator venture survival \\cite{wiradinata2019role, asghar2022scientometric, leitao2022business, mattushek2022entrepreneurial}. Third, higher education governance frameworks persistently lack constructive alignment among pedagogical learning outcomes, incubation metrics, and institutional decision-making \\cite{kamovich2017search, chhabra2021entrepreneurship}. In emerging university ecosystems, top-down policy directives operate without recursive empirical feedback loops, leaving university leadership and national policymakers without standardized, digital benchmarking dashboards to optimize resource allocation and nurture viable student enterprises \\cite{rahmawati2026role, cihan2026policy, mohammad2022social, singh2026education}.",
+  "research_questions": [
+    {
+      "rq_id": "RQ1",
+      "question": "How do multi-dimensional entrepreneurial competencies (cognitive, non-cognitive, and behavioral) develop longitudinally among undergraduate students participating in experiential entrepreneurship curricula across academic faculties?"
+    },
+    {
+      "rq_id": "RQ2",
+      "question": "To what extent do acquired entrepreneurial competencies mediate the relationship between experiential curricular interventions and nascent venture gestation behaviors within university incubator pipelines?"
+    },
+    {
+      "rq_id": "RQ3",
+      "question": "How can institutional governance mechanisms, curriculum-incubator pipeline synergies, and longitudinal performance indicators be synthesized into an operational digital assessment dashboard for higher education management?"
+    }
+  ],
+  "research_objectives": [
+    {
+      "ro_id": "RO1",
+      "rq_id": "RQ1",
+      "objective": "To evaluate the longitudinal trajectory and retention of multi-dimensional entrepreneurial competencies (cognitive, non-cognitive, and behavioral) across multi-faculty undergraduate student cohorts."
+    },
+    {
+      "ro_id": "RO2",
+      "rq_id": "RQ2",
+      "objective": "To empirically model the structural mediating mechanisms linking experiential curricular exposure to nascent venture gestation behaviors and incubator conversion."
+    },
+    {
+      "ro_id": "RO3",
+      "rq_id": "RQ3",
+      "objective": "To formulate and validate an institutional impact assessment framework and digital benchmarking dashboard to guide university governance and strategic policy refinement."
+    }
+  ],
+  "alignment_matrix": [
+    {
+      "rq_id": "RQ1",
+      "ro_id": "RO1",
+      "data_source_or_sample": "Two-wave longitudinal cohort survey (T0 baseline at semester start, T1 exit at semester completion; N=450 undergraduate students across UMK entrepreneurship courses in FKP, FSB, FIAT, and FHP).",
+      "method_and_analysis": "Repeated-measures multivariate analysis of variance (RM-MANOVA) and latent growth modeling to assess longitudinal shifts across cognitive, non-cognitive, and behavioral competency domains.",
+      "expected_output": "Empirical baseline profile, growth trajectory parameters, and comparative disciplinary competency retention benchmarks across undergraduate cohorts."
+    },
+    {
+      "rq_id": "RQ2",
+      "ro_id": "RO2",
+      "data_source_or_sample": "Paired longitudinal student dataset matched with UMK campus incubator tracking records and nascent venture registry (N=450 students, including N=120 incubator pipeline applicants).",
+      "method_and_analysis": "Covariance-based Structural Equation Modeling (CB-SEM) with bootstrapping (5,000 resamples), evaluating multi-group invariance, direct effects, and mediation pathways.",
+      "expected_output": "A validated structural econometric model delineating the transition mechanisms from experiential human capital acquisition to nascent venture gestation milestones."
+    },
+    {
+      "rq_id": "RQ3",
+      "ro_id": "RO3",
+      "data_source_or_sample": "Purposive semi-structured qualitative interviews with university leadership, incubator managers, and student entrepreneurs (N=20), triangulated with institutional KPI records.",
+      "method_and_analysis": "Thematic framework analysis coupled with a two-round Delphi consensus panel to establish indicator weighting and prototype a multi-criteria digital decision-support dashboard.",
+      "expected_output": "A functional digital impact assessment dashboard prototype, an institutional intervention blueprint, and a policy white paper submitted to university leadership and KPT."
+    }
+  ],
+  "methodology": {
+    "overview_and_paradigm": "This investigation adopts a pragmatic mixed-methods explanatory sequential design (QUAN -> qual) executed across 12 months. The initial dominant quantitative strand (QUAN) implements a multi-wave longitudinal panel study tracking undergraduate cohorts to rigorously quantify entrepreneurial competency development and structural venture gestation paths. The subsequent qualitative strand (qual) conducts semi-structured institutional stakeholder interviews to contextualize statistical variance, uncover structural decoupling mechanisms between curricula and incubators, and operationalize institutional dashboard metrics.",
+    "sampling_and_data_collection": "Quantitative sampling utilizes stratified multi-stage cluster sampling across Universiti Malaysia Kelantan (UMK) faculties delivering core entrepreneurship modules (Faculty of Entrepreneurship and Business [FKP], Faculty of Creative Technology and Heritage [FTKW], Faculty of Agro-Based Industry [FIAT], and Faculty of Hospitality, Tourism and Wellness [FHP]). Statistical power analysis (G*Power 3.1, effect size f2=0.08, alpha=0.05, power=0.90) determines a minimum requirement of N=320; a target of N=450 enrolled students will be recruited at Wave 0 (T0, commencement) and tracked to Wave 1 (T1, completion). Qualitative sampling identifies N=20 key informants (4 academic deans, 4 incubator coordinators, 4 student founders, and 8 academic lecturers) via purposive criterion sampling until thematic saturation is established.",
+    "instruments_variables_or_architecture": "The empirical measurement instrument synthesizes validated multi-dimensional scales: cognitive competencies (opportunity recognition, entrepreneurial finance literacy \\cite{kozlinska2020entrepreneurial, unger2006entrepreneurial}), non-cognitive competencies (resilience, entrepreneurial self-efficacy, risk propensity \\cite{baltador2024design, voda2019impact}), and behavioral gestation milestones (business model canvas completion, prototype creation, customer discovery trials, business registration, incubator admission \\cite{shehhi2026effect, clarke2025simulating}). Incubator support serves as a contextual moderator \\cite{bone2019impact, leitao2022business}. The digital dashboard architecture is structured in Python/Streamlit with multi-criteria scoring modules tracking student competency trajectories and venture gestation health.",
+    "analytical_techniques": "Quantitative analyses will be executed using SPSS 28 and AMOS/R (lavaan). RM-MANOVA tests longitudinal competency gains across disciplinary clusters (RO1). CB-SEM with 5,000 bootstrap iterations verifies the measurement model (construct reliability, convergent validity via AVE > 0.50, and discriminant validity via HTMT < 0.85) and estimates direct, indirect, and moderated structural paths (RO2). Qualitative interview data will be analyzed using NVivo 14 through reflexive thematic analysis following Braun and Clarke's framework, triangulated with institutional performance documents. Integration is achieved via a mixed-methods joint display table directly linking quantitative structural paths to qualitative thematic dimensions (RO3).",
+    "ethical_considerations": "Full institutional ethical clearance will be obtained from the Jawatankuasa Etika Penyelidikan UMK (JEP-UMK) prior to data gathering. Plain-language participant information sheets and digital informed consent will be administered. Longitudinal respondent matching will utilize pseudo-anonymized identifier keys stored separately on an encrypted cloud server compliant with the Malaysian Personal Data Protection Act (PDPA 2010). Qualitative participants will be anonymized using alphanumeric codes (e.g., KII-01, ENT-04).",
+    "risk_mitigation": "To counter longitudinal cohort attrition between T0 and T1, digital follow-up reminders, course-credit non-monetary academic incentives, and modest token honorariums will be implemented to safeguard retention above 80%. Common method variance (CMV) will be mitigated procedurally through temporal separation and psychometrically through Harman's single-factor test and the unmeasured latent marker variable technique. Dashboard feasibility risk will be managed by utilizing agile prototyping sprints and continuous feedback from UMK's Centre for Entrepreneurship Education and Development (CEED)."
+  },
+  "paradigm_positioning": {
+    "selected_paradigm": "pragmatism",
+    "was_auto_recommended": true,
+    "ontology": "Relational and pluralist ontology acknowledging both an objective, measurable empirical reality (competency scores, venture registration milestones, incubation pipeline throughput) and socially constructed, context-dependent institutional realities (pedagogical perceptions, administrative friction, incubator mentoring cultures).",
+    "epistemology": "Pragmatic warranted assertibility, wherein valid knowledge is evaluated by its practical consequences and actionable utility in resolving real-world problems. It integrates quantitative structural explanation with qualitative interpretive contextualization to bridge educational theory and institutional governance.",
+    "methodological_fit_justification": "Evaluating higher education entrepreneurship ecosystems necessitates examining both statistical variance in student competency gestation (demanding quantitative rigor) and complex institutional governance dynamics across academic faculties and business incubators (demanding qualitative depth). Neither positivism nor interpretivism alone can address the holistic research mandate. Pragmatism provides the philosophical justification for combining longitudinal econometric modeling with qualitative stakeholder consensus to develop an actionable institutional dashboard.",
+    "strand_design_or_rigor_protocol": "An Explanatory Sequential Mixed-Methods design (QUAN -> qual) is deployed. Strand 1 (Quantitative, priority weighting 60%) executes a 2-wave longitudinal cohort survey (N=450) and CB-SEM mediation analysis, enforcing statistical power (>0.90), measurement invariance across faculty cohorts, and endogeneity diagnostic controls. Strand 2 (Qualitative, priority weighting 40%) executes 20 semi-structured interviews and a 2-round Delphi validation to explain quantitative outlier patterns and establish dashboard governance metrics. Rigor in Strand 2 is governed by Lincoln and Guba's trustworthiness criteria (member-checking, thick description, peer debriefing, and external audit trail). Integration occurs at the point of meta-inference through a joint display connecting quantitative SEM regression coefficients directly to emergent qualitative governance themes."
+  },
+  "conceptual_framework": {
+    "theory_name": "Synthesized Human Capital Theory and Experiential Learning Theory",
+    "theory_justification": "Human Capital Theory \\cite{unger2006entrepreneurial, tosta2026entrepreneurial} posits that investments in knowledge, skills, and cognitive capabilities enhance economic productivity and venture performance, but classical proxies fail to explain nascent startup gestation. Integrating Experiential Learning Theory \\cite{kozlinska2020entrepreneurial, lackeus2020comparing} resolves this limitation by conceptualizing the transformation of concrete action-based learning cycles into multi-dimensional human capital assets (cognitive, non-cognitive, and behavioral competencies). This synthesized lens explains how university experiential modules foster competencies that survive transition barriers into campus business incubators and drive nascent venture viability \\cite{koape2024effect, shehhi2026effect, leitao2022business}.",
+    "core_constructs_or_variables": [
+      {
+        "name": "Experiential Entrepreneurship Pedagogy",
+        "role": "IV",
+        "operational_definition_or_indicator": "Exposure to action-based venture creation, business simulations, and client consulting measured via an adapted 6-item scale \\cite{lackeus2020comparing, kozlinska2020entrepreneurial}."
+      },
+      {
+        "name": "Cognitive Entrepreneurial Competencies",
+        "role": "Mediator",
+        "operational_definition_or_indicator": "Acquisition of opportunity recognition capability, business model formulation, and venture budgeting literacy measured through validated 5-point Likert scales \\cite{unger2006entrepreneurial, kozlinska2020entrepreneurial}."
+      },
+      {
+        "name": "Non-Cognitive Entrepreneurial Competencies",
+        "role": "Mediator",
+        "operational_definition_or_indicator": "Psychological assets including entrepreneurial self-efficacy, ambiguity tolerance, and perseverance/grit measured via established inventories \\cite{baltador2024design, voda2019impact}."
+      },
+      {
+        "name": "Incubator Infrastructure & Mentorship Support",
+        "role": "Moderator",
+        "operational_definition_or_indicator": "Perceived accessibility and quality of campus incubator facilities, maker spaces, coaching, and peer networking \\cite{hausberg2018business, bone2019impact, mattushek2022entrepreneurial}."
+      },
+      {
+        "name": "Nascent Venture Gestation Milestones",
+        "role": "DV",
+        "operational_definition_or_indicator": "Objective behavioral gestation actions achieved over 6-12 months (prototype developed, SSM business registration completed, initial sales revenue recorded, incubator cohort acceptance) \\cite{shehhi2026effect}."
+      },
+      {
+        "name": "Prior Entrepreneurial Exposure & Family Business Background",
+        "role": "Control",
+        "operational_definition_or_indicator": "Dichotomous and categorical controls measuring previous self-employment history and family business ownership \\cite{ndofirepi2017entrepreneurship, voda2019impact}."
+      }
+    ],
+    "propositions_or_hypotheses": [
+      "H1: Participation in experiential entrepreneurship education positively and significantly enhances students' cognitive and non-cognitive entrepreneurial competencies longitudinally from T0 to T1.",
+      "H2: Cognitive and non-cognitive entrepreneurial competencies positively mediate the relationship between experiential entrepreneurship pedagogy and nascent venture gestation behaviors.",
+      "H3: University incubator infrastructure and mentorship support positively moderate the relationship between acquired entrepreneurial competencies and nascent venture gestation milestones.",
+      "P1: Establishing a recursive digital dashboard feedback loop directly bridges curricular competency assessment and incubator pipeline conversion in higher education governance."
+    ]
+  },
+  "budget_table": [
+    {
+      "category": "Talent / Postgraduate GRA",
+      "amount": 10800.0,
+      "justification": "Remuneration for 1 Graduate Research Assistant (Master's level) at RM900/month for 12 months to manage ethical clearance compliance, field survey distribution across 4 UMK faculties, interview transcription, and dataset cleaning."
+    },
+    {
+      "category": "Data & Fieldwork",
+      "amount": 6200.0,
+      "justification": "Respondent participation tokens for 2-wave longitudinal cohort tracking (450 students x RM10 token = RM4,500), key informant interview tokens (20 stakeholders x RM50 = RM1,000), and cloud survey software licensing (Qualtrics/SurveyMonkey = RM700)."
+    },
+    {
+      "category": "Travel & Conferences",
+      "amount": 3000.0,
+      "justification": "Inter-campus travel mileage and logistics between UMK Bachok, UMK Kota (City Campus), and UMK Jeli for multi-site qualitative interviews, stakeholder Delphi panels, and presentation of preliminary findings at a local national symposium."
+    },
+    {
+      "category": "Publication & Open-Access Fees",
+      "amount": 8000.0,
+      "justification": "Co-funding for open-access publishing fees and article processing charges (APCs) for 2 high-impact journal articles indexed in Scopus/WoS (Q1/Q2), directly satisfying the strategic grant KPI mandate."
+    },
+    {
+      "category": "Research Services",
+      "amount": 2000.0,
+      "justification": "Cloud hosting and computational environment for dashboard prototyping (Streamlit/Docker container on university server), professional academic proofreading, and language editing for manuscript submissions."
+    }
+  ],
+  "gantt_tasks": [
+    {
+      "task_id": "T1",
+      "phase_name": "Phase 1: Inception, Ethics & Instrument Calibration",
+      "task_name": "Secure JEP-UMK ethical clearance, calibrate measurement instruments, and formalize faculty access protocols",
+      "start_month": 1,
+      "end_month": 2,
+      "linked_ro": "RO1"
+    },
+    {
+      "task_id": "T2",
+      "phase_name": "Phase 2: Baseline Longitudinal Data Collection",
+      "task_name": "Administer Wave 0 (T0) baseline quantitative survey across 4 UMK faculties (N=450)",
+      "start_month": 2,
+      "end_month": 3,
+      "linked_ro": "RO1"
+    },
+    {
+      "task_id": "T3",
+      "phase_name": "Phase 2: Curricular Tracking & Wave 1 Assessment",
+      "task_name": "Monitor semester curricular experiential modules and execute Wave 1 (T1) post-course survey",
+      "start_month": 4,
+      "end_month": 6,
+      "linked_ro": "RO1, RO2"
+    },
+    {
+      "task_id": "T4",
+      "phase_name": "Phase 3: Econometric Modeling & Incubator Pipeline Tracking",
+      "task_name": "Clean longitudinal panel data, extract incubator gestation records, and conduct RM-MANOVA & CB-SEM mediation modeling",
+      "start_month": 6,
+      "end_month": 8,
+      "linked_ro": "RO1, RO2"
+    },
+    {
+      "task_id": "T5",
+      "phase_name": "Phase 3: Qualitative Stakeholder Investigation",
+      "task_name": "Conduct 20 semi-structured interviews with academic leaders, incubator coordinators, and student entrepreneurs",
+      "start_month": 7,
+      "end_month": 9,
+      "linked_ro": "RO3"
+    },
+    {
+      "task_id": "T6",
+      "phase_name": "Phase 4: Mixed-Methods Integration & First Manuscript",
+      "task_name": "Synthesize joint-display meta-inferences and submit Manuscript #1 to a Scopus/WoS Q1/Q2 journal",
+      "start_month": 8,
+      "end_month": 10,
+      "linked_ro": "RO1, RO2"
+    },
+    {
+      "task_id": "T7",
+      "phase_name": "Phase 4: Digital Dashboard Prototyping & Delphi Validation",
+      "task_name": "Develop interactive Streamlit assessment dashboard prototype and validate via 2-round expert Delphi panel",
+      "start_month": 9,
+      "end_month": 11,
+      "linked_ro": "RO3"
+    },
+    {
+      "task_id": "T8",
+      "phase_name": "Phase 5: Policy White Paper, Manuscript #2 & External Grant",
+      "task_name": "Submit Manuscript #2 to Scopus/WoS Q1/Q2 journal, deliver institutional policy white paper to UMK/KPT, and submit joint external grant bid (FRGS)",
+      "start_month": 11,
+      "end_month": 12,
+      "linked_ro": "All ROs"
+    }
+  ],
+  "milestones": [
+    {
+      "milestone_id": "M1",
+      "title": "Ethical Clearance & Wave 0 Baseline Dataset Repository Established",
+      "target_month": 3,
+      "deliverable": "Official JEP-UMK ethics clearance certificate and verified Wave 0 database of 450 undergraduate baseline responses.",
+      "kpi_metric": "Completed research foundation and data governance repository.",
+      "target_period": "Month 3 (Q1)",
+      "deliverables": "Official JEP-UMK ethics clearance certificate and verified Wave 0 database of 450 undergraduate baseline responses.",
+      "kpi_link": "Completed research foundation and data governance repository."
+    },
+    {
+      "milestone_id": "M2",
+      "title": "Wave 1 Longitudinal Dataset & Structural Econometric Model Verified",
+      "target_month": 8,
+      "deliverable": "Validated 2-wave longitudinal panel dataset with complete CB-SEM structural econometric analysis report.",
+      "kpi_metric": "Methodological milestone achieving quantitative empirical verification.",
+      "target_period": "Month 8 (Q3)",
+      "deliverables": "Validated 2-wave longitudinal panel dataset with complete CB-SEM structural econometric analysis report.",
+      "kpi_link": "Methodological milestone achieving quantitative empirical verification."
+    },
+    {
+      "milestone_id": "M3",
+      "title": "Submission of First High-Impact Q1/Q2 Journal Manuscript",
+      "target_month": 9,
+      "deliverable": "Peer-reviewed manuscript submission confirmation in an established Scopus/WoS Q1 or Q2 journal (e.g., Studies in Higher Education or Education + Training).",
+      "kpi_metric": "Minimum 1 Scopus/WoS Q1/Q2 journal manuscript submitted.",
+      "target_period": "Month 9 (Q3)",
+      "deliverables": "Peer-reviewed manuscript submission confirmation in an established Scopus/WoS Q1 or Q2 journal (e.g., Studies in Higher Education or Education + Training).",
+      "kpi_link": "Minimum 1 Scopus/WoS Q1/Q2 journal manuscript submitted."
+    },
+    {
+      "milestone_id": "M4",
+      "title": "Functional Digital Impact Assessment Dashboard Prototype Completed",
+      "target_month": 11,
+      "deliverable": "Interactive software prototype deployed on university staging server with user manual and Delphi validation documentation.",
+      "kpi_metric": "Technological evaluation artifact delivered for institutional decision-makers.",
+      "target_period": "Month 11 (Q4)",
+      "deliverables": "Interactive software prototype deployed on university staging server with user manual and Delphi validation documentation.",
+      "kpi_link": "Technological evaluation artifact delivered for institutional decision-makers."
+    },
+    {
+      "milestone_id": "M5",
+      "title": "Second Q1/Q2 Manuscript Submission, Policy White Paper & Joint External Grant Bid",
+      "target_month": 12,
+      "deliverable": "Submission proof of Manuscript #2, finalized institutional policy white paper submitted to UMK RMC/KPT, and completed joint external research grant proposal (FRGS).",
+      "kpi_metric": "Satisfied 100% of Mission-Based Grant KPIs: 2 Q1/Q2 manuscripts, 1 institutional policy paper, and 1 external grant submission.",
+      "target_period": "Month 12 (Q4)",
+      "deliverables": "Submission proof of Manuscript #2, finalized institutional policy white paper submitted to UMK RMC/KPT, and completed joint external research grant proposal (FRGS).",
+      "kpi_link": "Satisfied 100% of Mission-Based Grant KPIs: 2 Q1/Q2 manuscripts, 1 institutional policy paper, and 1 external grant submission."
+    }
+  ],
+  "detailed_flowchart_stages": [
+    {
+      "stage_number": 1,
+      "phase_title": "Theoretical Grounding, Ethics Clearance & Baseline Instrument Calibration",
+      "linked_rqs_ros": "RQ1 / RO1",
+      "inputs_and_data": "Literature corpus, validated scales from prior literature, faculty course rosters across UMK FKP, FTKW, FIAT, and FHP; targeted cohort N=450.",
+      "methods_and_models": "Scale translation and contextual adaptation; psychometric pre-testing (N=30); JEP-UMK institutional ethics submission; Wave 0 (T0) baseline data capture.",
+      "validation_or_robustness": "Confirmatory Factor Analysis (CFA) for baseline scale reliability (Cronbach's alpha > 0.70; composite reliability > 0.80); institutional review board review.",
+      "key_outputs": "Ethics clearance certificate, validated survey instrument, and Wave 0 empirical baseline repository."
+    },
+    {
+      "stage_number": 2,
+      "phase_title": "Longitudinal Tracking, Wave 1 Acquisition & Structural Econometric Modeling",
+      "linked_rqs_ros": "RQ1, RQ2 / RO1, RO2",
+      "inputs_and_data": "Wave 1 (T1) post-intervention survey (N=450); campus business incubator application and venture milestone registry records (N=120).",
+      "methods_and_models": "Repeated-Measures MANOVA for multi-dimensional competency changes over time; Covariance-Based SEM with 5,000 bootstrap resamples evaluating mediation and moderation.",
+      "validation_or_robustness": "Harman's single factor and unmeasured latent marker test for common method variance; HTMT criterion (< 0.85) for discriminant validity; multi-group metric invariance testing across faculties.",
+      "key_outputs": "Longitudinal empirical panel dataset; validated CB-SEM structural model; Q1/Q2 Manuscript #1 draft."
+    },
+    {
+      "stage_number": 3,
+      "phase_title": "Qualitative Ecosystem Investigation & Mixed-Methods Integration",
+      "linked_rqs_ros": "RQ2, RQ3 / RO2, RO3",
+      "inputs_and_data": "Purposive sample of N=20 institutional stakeholders (deans, incubator heads, student venture founders, lecturers); institutional performance reports.",
+      "methods_and_models": "Semi-structured in-depth qualitative interviews; NVivo reflexive thematic coding; construction of mixed-methods joint display tables linking SEM paths to thematic barriers.",
+      "validation_or_robustness": "Lincoln and Guba trustworthiness framework: respondent member checking, researcher triangulation, and rigorous qualitative audit trail.",
+      "key_outputs": "Qualitative thematic codebook, mixed-methods joint-display matrix, and integrated meta-inference synthesis."
+    },
+    {
+      "stage_number": 4,
+      "phase_title": "Dashboard Prototyping, Delphi Validation & Strategic Impact Translation",
+      "linked_rqs_ros": "RQ3 / RO3, All ROs",
+      "inputs_and_data": "Integrated quantitative-qualitative meta-inferences; institutional KPI frameworks; panel of 12 higher education entrepreneurship experts.",
+      "methods_and_models": "Agile software prototyping in Python/Streamlit; 2-round Delphi expert consensus study to establish indicator weights and dashboard interface heuristics.",
+      "validation_or_robustness": "Delphi consensus threshold (>80% Kendall's W agreement); usability heuristic evaluation (System Usability Scale > 75).",
+      "key_outputs": "Operational digital assessment dashboard prototype; institutional policy white paper; Q1/Q2 Manuscript #2; joint external research grant proposal (FRGS)."
+    }
+  ],
+  "flowchart_mermaid": "flowchart TD\n  subgraph Stage1[\"Stage 1: Inception & Baseline Calibration\"]\n    A1[\"Synthesize Theoretical Framework & Adapted Scales\"] --> A2[\"Secure JEP-UMK Ethics Approval & Faculty Clearances\"]\n    A2 --> A3[\"Administer Wave 0 T0 Baseline Survey N=450\"]\n  end\n  subgraph Stage2[\"Stage 2: Longitudinal Tracking & Econometric Modeling\"]\n    A3 --> B1[\"Track Experiential Curricula & Incubator Pipeline\"]\n    B1 --> B2[\"Administer Wave 1 T1 Survey & Extract Venture Registry\"]\n    B2 --> B3[\"Execute RM-MANOVA & CB-SEM Mediation Modeling\"]\n  end\n  subgraph Stage3[\"Stage 3: Qualitative Investigation & Integration\"]\n    B3 --> C1[\"Conduct 20 In-Depth Key Informant Interviews\"]\n    C1 --> C2[\"Thematic Framework Analysis in NVivo\"]\n    B3 & C2 --> C3[\"Mixed-Methods Joint Display & Meta-Inference Integration\"]\n  end\n  subgraph Stage4[\"Stage 4: Dashboard Prototyping & Impact Translation\"]\n    C3 --> D1[\"Develop Digital Assessment Dashboard Prototype\"]\n    D1 --> D2[\"Execute 2-Round Expert Delphi Panel Validation\"]\n    D2 --> D3[\"Deliver Institutional Policy White Paper & FRGS Proposal\"]\n    C3 & D2 --> D4[\"Submit 2 Manuscripts to Scopus/WoS Q1/Q2 Journals\"]\n  end\n",
+  "gantt_mermaid": "gantt\n  title Project Schedule - UMK Strategic Consortium Grant (12 Months)\n  dateFormat  YYYY-MM-DD\n  axisFormat  %b (M%m)\n  section Phase 1 - Ethics & Instrument\n  Ethics Approval & Instrument Calibration (T1)       :a1, 2025-01-01, 2025-02-28\n  section Phase 2 - Longitudinal Surveys\n  Wave 0 Baseline Cohort Survey N=450 (T2)            :a2, 2025-02-01, 2025-03-31\n  Curricular Monitoring & Wave 1 Survey (T3)          :a3, 2025-04-01, 2025-06-30\n  section Phase 3 - Econometric & Qualitative\n  CB-SEM Modeling & Registry Linking (T4)             :a4, 2025-06-01, 2025-08-31\n  Qualitative Stakeholder Interviews N=20 (T5)        :a5, 2025-07-01, 2025-09-30\n  section Phase 4 - Integration & Prototyping\n  Joint Display Synthesis & Q1 Manuscript 1 (T6)      :a6, 2025-08-01, 2025-10-31\n  Dashboard Prototyping & Delphi Validation (T7)      :a7, 2025-09-01, 2025-11-30\n  section Phase 5 - Policy & Grant Bids\n  White Paper, Q1 Manuscript 2 & FRGS Submission (T8) :a8, 2025-11-01, 2025-12-31\n  section Milestones\n  M1 - Ethics & T0 Repository (M3)                     :milestone, m1, 2025-03-31, 0d\n  M2 - Verified CB-SEM Panel Model (M8)                :milestone, m2, 2025-08-31, 0d\n  M3 - Manuscript #1 Submitted (M9)                    :milestone, m3, 2025-09-30, 0d\n  M4 - Dashboard Prototype Tested (M11)                :milestone, m4, 2025-11-30, 0d\n  M5 - Manuscript #2, White Paper & FRGS Bid (M12)     :milestone, m5, 2025-12-31, 0d\n"
+}

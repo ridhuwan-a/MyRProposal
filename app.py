@@ -2,12 +2,25 @@
 
 from __future__ import annotations
 
+import uuid
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 import streamlit as st
 
-from src.config import PROJECT_ROOT
+import src.ui.state_bridge as state_bridge
+from src.config import (
+    CUSTOM_MODEL_SENTINEL,
+    PROJECT_ROOT,
+    PROVIDER_KEY_URLS,
+    PROVIDER_LABELS,
+    PROVIDER_MODEL_CATALOG,
+    create_llm,
+    get_gemini_model_name,
+    get_workspace_root,
+    has_local_env_key,
+    is_shared_cloud_mode,
+)
 from src.state import GraphState
 from src.ui.components import (
     inject_academic_styles,
@@ -25,15 +38,147 @@ from src.ui.state_bridge import (
     save_uploaded_seed_pdfs,
 )
 
-def _render_sidebar_project_switcher() -> Optional[str]:
+
+def _resolve_session_workspace_context() -> tuple[Optional[Path], Optional[Path], bool]:
+    """Return `(workspace_dir, db_path, cloud_mode)`.
+
+    - In **Local Laptop Mode** (`cloud_mode=False`), returns `(None, None, False)` so the app
+      uses full `workspace/` and `workspace/checkpoints.db` alongside `.env`.
+    - In **Shared Cloud Mode** (`cloud_mode=True`), isolates each browser tab into its own
+      `workspace/sessions/<browser_session_id>/` directory and private `checkpoints.db` so
+      friends never see or overwrite one another's projects.
+    """
+    cloud_mode = is_shared_cloud_mode()
+    if not cloud_mode:
+        return None, None, False
+
+    if "browser_session_id" not in st.session_state:
+        st.session_state["browser_session_id"] = uuid.uuid4().hex[:12]
+
+    session_id = st.session_state["browser_session_id"]
+    session_ws = get_workspace_root() / "sessions" / session_id
+    session_ws.mkdir(parents=True, exist_ok=True)
+    session_db = session_ws / "checkpoints.db"
+    return session_ws, session_db, True
+
+
+def _render_sidebar_model_and_key_selector(cloud_mode: bool) -> Callable[[], Any]:
+    """Render the Bring-Your-Own-Key (BYOK) + Multi-Provider Model Selector in `st.sidebar`.
+
+    API keys are held strictly inside per-tab `st.session_state` (never written to disk or
+    `os.environ`) so concurrent users on a shared server cannot access each other's keys.
+    """
+    provider_keys = list(PROVIDER_LABELS.keys())
+
+    with st.sidebar:
+        st.markdown("### 🔑 AI Model & API Key")
+        provider = st.selectbox(
+            "AI Provider",
+            options=provider_keys,
+            format_func=lambda k: PROVIDER_LABELS[k],
+            key="ui_llm_provider",
+        )
+
+        catalog = PROVIDER_MODEL_CATALOG[provider]
+        default_idx = 0
+        if provider == "gemini":
+            env_model = get_gemini_model_name()
+            if env_model in catalog:
+                default_idx = catalog.index(env_model)
+
+        model_choice = st.selectbox(
+            "Model",
+            options=catalog,
+            index=default_idx,
+            key=f"ui_model_choice_{provider}",
+        )
+
+        if model_choice == CUSTOM_MODEL_SENTINEL:
+            custom_model = st.text_input(
+                "Custom Model ID",
+                placeholder="e.g., gemini-2.5-pro, o3-mini, claude-opus-4-0",
+                key=f"ui_custom_model_{provider}",
+            )
+            resolved_model = custom_model.strip()
+        else:
+            resolved_model = model_choice
+
+        key_placeholder = {
+            "gemini": "AIzaSy...",
+            "openai": "sk-...",
+            "anthropic": "sk-ant-...",
+        }[provider]
+
+        entered_key = st.text_input(
+            f"{PROVIDER_LABELS[provider]} API Key",
+            type="password",
+            placeholder=key_placeholder,
+            help="Stored strictly in your current browser tab memory (`st.session_state`). Never saved to disk or shared with other users.",
+            key=f"ui_api_key_{provider}",
+        )
+
+        local_has_key = (not cloud_mode) and has_local_env_key(provider)
+        if entered_key.strip():
+            st.caption(f"✅ Using your entered **{PROVIDER_LABELS[provider]}** key (`{resolved_model or 'custom'}`).")
+        elif local_has_key:
+            st.caption(f"✅ Using local `.env` key (`{resolved_model or 'custom'}`).")
+        else:
+            key_url = PROVIDER_KEY_URLS[provider]
+            st.caption(
+                f"🔒 Enter your own **{PROVIDER_LABELS[provider]}** key above ([Get API Key]({key_url}))."
+            )
+
+        if cloud_mode:
+            st.info(
+                "🔒 **Private Browser Session:** Your API key & projects are visible only in this tab. Download your Overleaf `.zip` before closing.",
+            )
+
+    def _build_session_llm() -> Any:
+        # If an offline test injected DEFAULT_GRAPH_OPENER, allow mock LLM passthrough when no key is entered
+        if (
+            state_bridge.DEFAULT_GRAPH_OPENER is not None
+            and not entered_key.strip()
+            and not local_has_key
+        ):
+            return None
+        if not resolved_model:
+            raise ValueError("Please enter a valid Custom Model ID in the left sidebar.")
+        # In shared cloud mode, never fall back to server environment keys—require the user's own key
+        if cloud_mode and not entered_key.strip():
+            raise ValueError(
+                f"Please enter your {PROVIDER_LABELS[provider]} API key in the left sidebar before running."
+            )
+        return create_llm(
+            provider=provider,
+            model=resolved_model,
+            api_key=entered_key.strip() or None,
+        )
+
+    return _build_session_llm
+
+
+def _render_sidebar_project_switcher(
+    *,
+    workspace_dir: Optional[Path],
+    db_path: Optional[Path],
+) -> Optional[str]:
     """Render the left sidebar Project Switcher and return the active `project_id` (or `None` for New)."""
-    projects = list_workspace_projects()
+    projects = list_workspace_projects(workspace_dir=workspace_dir, db_path=db_path)
 
     if "selected_project_id" not in st.session_state:
         st.session_state["selected_project_id"] = None
 
+    # Reset selection if project does not belong to current scoped workspace
+    valid_ids = {p.project_id for p in projects}
+    if (
+        st.session_state["selected_project_id"] is not None
+        and st.session_state["selected_project_id"] not in valid_ids
+    ):
+        st.session_state["selected_project_id"] = None
+
     with st.sidebar:
-        st.markdown("### Grant & Manuscript Projects")
+        st.divider()
+        st.markdown("### 📂 Grant & Manuscript Projects")
         if st.button(
             "➕ Start New Grant Project",
             type="primary" if st.session_state["selected_project_id"] is None else "secondary",
@@ -43,11 +188,10 @@ def _render_sidebar_project_switcher() -> Optional[str]:
             st.session_state["selected_project_id"] = None
             st.rerun()
 
-        st.divider()
         if not projects:
-            st.caption("No existing workspace runs yet. Start a new grant project on the right.")
+            st.caption("No projects in this workspace yet. Start a new grant project on the right.")
         else:
-            st.caption(f"Existing Workspace Runs ({len(projects)})")
+            st.caption(f"Projects ({len(projects)})")
             for proj in projects:
                 is_selected = st.session_state["selected_project_id"] == proj.project_id
                 btn_label = f"{'▶ ' if is_selected else ''}{proj.project_id}\n[{proj.badge}]"
@@ -63,11 +207,16 @@ def _render_sidebar_project_switcher() -> Optional[str]:
     return st.session_state["selected_project_id"]
 
 
-def _render_new_project_intake() -> None:
+def _render_new_project_intake(
+    *,
+    llm_resolver: Callable[[], Any],
+    workspace_dir: Optional[Path],
+    db_path: Optional[Path],
+) -> None:
     """Render the Progressive Disclosure New Project Setup Screen."""
     st.subheader("Start a New Academic Grant Proposal")
     st.caption(
-        "Upload your funding agency's Grant Call PDF and specify your research domain. Expand Advanced Rigor Settings below to add seed policy/statistical PDFs, philosophical paradigm, theory, datasets, or budget overrides."
+        "Select your preferred AI model & enter your API key in the left sidebar, then upload your funding agency's Grant Call PDF below."
     )
 
     sample_pdf = PROJECT_ROOT / "sample_grant.pdf"
@@ -183,6 +332,12 @@ def _render_new_project_intake() -> None:
                 st.error("Please upload a Grant Call PDF (or check `Use bundled sample_grant.pdf`).")
                 return
 
+            try:
+                resolved_llm = llm_resolver()
+            except ValueError as exc:
+                st.error(str(exc))
+                return
+
             pdf_name_hint = grant_upload.name if grant_upload is not None else sample_pdf.name
             project_id = (
                 custom_proj_id.strip()
@@ -191,11 +346,15 @@ def _render_new_project_intake() -> None:
             )
 
             if grant_upload is not None:
-                pdf_path: Path = save_uploaded_grant_pdf(project_id, grant_upload)
+                pdf_path: Path = save_uploaded_grant_pdf(
+                    project_id, grant_upload, workspace_dir=workspace_dir
+                )
             else:
                 pdf_path = sample_pdf
 
-            seed_dir = save_uploaded_seed_pdfs(project_id, list(seed_uploads or []))
+            seed_dir = save_uploaded_seed_pdfs(
+                project_id, list(seed_uploads or []), workspace_dir=workspace_dir
+            )
 
             paradigm_val = (
                 paradigm_choice
@@ -226,12 +385,19 @@ def _render_new_project_intake() -> None:
                 "grant_constraints": grant_constraints,
                 "current_stage": "initialized",
             }
+            if workspace_dir is not None:
+                initial_state["workspace_dir"] = str(workspace_dir)
 
             with st.status(
                 f"Initializing `{project_id}` & running Agent 1 (Grant Analyst)...",
                 expanded=True,
             ) as status:
-                logs = run_new_project_until_pause(initial_state)
+                logs = run_new_project_until_pause(
+                    initial_state,
+                    llm=resolved_llm,
+                    workspace_dir=workspace_dir,
+                    db_path=db_path,
+                )
                 if logs.strip():
                     st.code(logs, language="text")
                 status.update(label="Ready for review!", state="complete")
@@ -248,24 +414,47 @@ def main() -> None:
     )
     inject_academic_styles()
 
-    selected_pid = _render_sidebar_project_switcher()
+    workspace_dir, db_path, cloud_mode = _resolve_session_workspace_context()
+    llm_resolver = _render_sidebar_model_and_key_selector(cloud_mode)
+    selected_pid = _render_sidebar_project_switcher(
+        workspace_dir=workspace_dir,
+        db_path=db_path,
+    )
 
     if not selected_pid:
         render_hero_header()
-        _render_new_project_intake()
+        _render_new_project_intake(
+            llm_resolver=llm_resolver,
+            workspace_dir=workspace_dir,
+            db_path=db_path,
+        )
         return
 
-    info = inspect_project(selected_pid)
+    info = inspect_project(
+        selected_pid,
+        workspace_dir=workspace_dir,
+        db_path=db_path,
+    )
     render_hero_header(
         subtitle=f"Project: {info.project_id}  •  Status: {info.badge}"
     )
     render_phase_wizard_stepper(info)
 
     if info.active_checkpoint:
-        render_active_hitl_gate(info)
+        render_active_hitl_gate(
+            info,
+            llm_resolver=llm_resolver,
+            workspace_dir=workspace_dir,
+            db_path=db_path,
+        )
         st.divider()
 
-    render_export_and_artifact_hub(info)
+    render_export_and_artifact_hub(
+        info,
+        llm_resolver=llm_resolver,
+        workspace_dir=workspace_dir,
+        db_path=db_path,
+    )
 
 
 if __name__ == "__main__":

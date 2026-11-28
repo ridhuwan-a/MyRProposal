@@ -1,0 +1,110 @@
+{
+  "grant_title": "Skim Dana Kecemerlangan Penyelidikan Strategik Universiti (Mission-Based Grant)",
+  "funding_agency": "Pusat Pengurusan Penyelidikan (RMC), Pejabat Timbalan Naib Canselor (Penyelidikan & Inovasi), Universiti Malaysia Kelantan (UMK)",
+  "program_or_call_id": "Mission-Based Grant (Edisi Pertama 2026)",
+  "source_language": "Bahasa Melayu (Malay) / English",
+  "deadline": null,
+  "budget_ceiling": "Varies by grant category: Geran Penyelidik Muda (RM30,000); Geran Penyelidikan Konsortium (RM100,000); Geran Penyelidikan Rapid Impact (RM20,000); Geran Penyelidikan Legasi (RM30,000); Geran Penyelidikan Strategik (RM100,000).",
+  "project_duration": "Geran Penyelidikan Rapid Impact: 3 to 6 months; Geran Penyelidik Muda, Konsortium, Legasi, and Strategik: 12 months (maximum 1 extension of up to 6 months permitted without additional funding).",
+  "eligibility_criteria": [
+    "Open to full-time UMK academic staff holding posts of Professor, Associate Professor, Senior Lecturer, Lecturer, or equivalent academic positions (including Research Fellows and post-retirement contract academic staff).",
+    "Applicants can be Malaysian citizens or non-citizens on permanent or contract appointments; contract staff must have a valid contract remaining for at least six (6) months beyond the proposed project completion date.",
+    "Every Program Leader or Project Leader must appoint at least one (1) permanent UMK co-researcher with relevant expertise as the designated Next Appointed Leader (Ketua Projek Seterusnya).",
+    "Academic staff currently on study leave or unpaid leave are not eligible to apply as Program Leader or Project Leader.",
+    "Applicants who previously led completed internal UMK grants must ensure that all final reports have been submitted and verified by RMC before submitting a new application.",
+    "Applicants currently leading external grants are eligible provided the new grant does not compromise their external commitments.",
+    "Staff currently leading an active Mission-Based Grant cannot apply as Leader until the active grant is officially closed by RMC.",
+    "An academic staff member can only submit one (1) application as Program Leader or Project Leader per opening cycle across all categories.",
+    "A staff member may participate as a co-researcher in no more than two (2) active Mission-Based Grant projects concurrently.",
+    "External researchers, industry, agency, or community partners can join as collaborators but cannot serve as Project/Program Leaders or manage allocations.",
+    "Category-specific eligibility: Geran Penyelidik Muda requires Scopus h-index < 4 and having led <= 2 prior research grants (must assign a Research Expert / Pakar Rujuk of at least Senior Lecturer rank who has led >= 2 completed grants); Geran Penyelidikan Legasi requires Project Leader to be at least 45 years old and include at least one (1) UMK early career researcher; Geran Strategik is restricted to Faculties or Centres of Excellence (CoE), limited to 1 program per entity, requiring Dean/Director endorsement if the leader is not the Dean/Director."
+  ],
+  "allowable_budget_items": [
+    "Vot 11000: Wages, research assistants, and Graduate Research Assistants (GRA)",
+    "Vot 21000: Travel, transportation, and field work expenses directly tied to research",
+    "Vot 24000: Rental of equipment or research space",
+    "Vot 27000: Research supplies, consumables, and raw materials",
+    "Vot 28000: Repairs and maintenance of essential research equipment",
+    "Vot 29000: Professional and special services (e.g., sample testing, data processing, publication fees where permitted)",
+    "Vot 35000: Capital assets and specialized research equipment (must be registered, tagged, and managed under UMK asset procedures)"
+  ],
+  "non_allowable_budget_items": [
+    "Personal use expenditures",
+    "Professional membership or association fees",
+    "Office furniture and standard office fittings",
+    "General institutional utilities",
+    "Any expenditure not directly linked to the approved research scope",
+    "Splitting procurement packages to circumvent financial authority limits",
+    "Expenditure of unspent balances after project expiration without prior formal approval"
+  ],
+  "thematic_priorities": [
+    "KPT Research Priority Areas: (1) Teknologi dan Kejuruteraan, (2) Teknologi Maklumat dan Komunikasi, (3) Sains Kesihatan dan Klinikal, (4) Sains Tulen dan Gunaan, (5) Sastera dan Sastera Ikhtisas, (6) Sains Sosial, (7) Warisan dan Alam Sekitar.",
+    "UMK Institutional Research Thrusts (Bidang Tujahan UMK): (a) Keusahawanan, Kreativiti dan Warisan, (b) Dasar, Sosial dan Komuniti, (c) Agro dan Bioekonomi, (d) Digital, AI dan Data Raya, (e) Tenaga, Bahan dan Alam Sekitar, (f) Tropika, Biodiversiti dan Iklim, (g) One Health dan Veterinar."
+  ],
+  "mandatory_sections": [
+    "Project/Program Title, Research Category, and Team Composition profile including designation of Next Appointed Leader (NAL)",
+    "Research Background, Problem Statement, and Research Questions",
+    "Clear Research Objectives and Alignment with KPT Priority Areas and UMK Strategic Thrusts",
+    "Comprehensive Research Methodology and Implementation Framework",
+    "Project Milestones (Carta Perbatuan) and 4-Month Reporting Timeline",
+    "Itemized Budget Breakdown by UMK Vote Codes (11000, 21000, 24000, 27000, 28000, 29000, 35000) with detailed justifications",
+    "Targeted Research Outputs and Mandatory Minimum Deliverables",
+    "Mandatory category-specific attachments: Scopus h-index report (Geran Penyelidik Muda); Dean/Director support letter (Geran Strategik); Stakeholder demand/commitment letter (Geran Rapid Impact); UMK Research Ethics Committee (JEP-UMK) clearance or proof of ethical application for studies involving human subjects/social survey participants."
+  ],
+  "expected_outputs_kpis": [
+    "Geran Penyelidik Muda: Minimum 1 accepted/published article in a journal indexed in Scopus, Web of Science (WoS), or MyCite.",
+    "Geran Penyelidikan Konsortium: Minimum 2 accepted/published articles in Scopus or WoS indexed journals in Quartile 1 (Q1) or Quartile 2 (Q2), and 1 joint external research grant application based on project findings.",
+    "Geran Penyelidikan Rapid Impact: Minimum 1 focused empirical research report and 1 actionable implementation plan delivered to the stakeholder.",
+    "Geran Penyelidikan Legasi: Minimum 1 accepted/published article in a MyCite-indexed journal and 1 formal knowledge transfer activity involving early-career researchers.",
+    "Geran Penyelidikan Strategik: Minimum 2 accepted/published articles in Scopus or WoS indexed journals in Quartile 1 (Q1) or Quartile 2 (Q2), and 1 joint external research grant application based on project findings.",
+    "Mandatory funding acknowledgement in all outputs: 'Penyelidikan ini dibiayai oleh Universiti Malaysia Kelantan melalui Mission-Based Grant (kod geran: [kod geran]).' with at least one project member as an author."
+  ],
+  "formatting_and_submission_rules": [
+    "Submission via the official UMK research management portal or official RMC channel prior to the advertised closing deadline.",
+    "Team composition compliance: Geran Penyelidik Muda requires 5 members (Lead, Pakar Rujuk, 3 members including Next Appointed Leader); Rapid Impact requires 5 members (Lead + 4 members); Legasi requires 5 members (Lead + 4 members including >= 1 early-career staff); Konsortium and Strategik require 5 members in the Master Program team and 5 members per project team (minimum 2 projects under 1 master code).",
+    "Monitoring compliance: Scheduled progress reports every four (4) months; comprehensive final report and financial reconciliation due within thirty (30) days of project completion.",
+    "Six-month grace period post-completion permitted for submission of official journal acceptance letters if manuscripts were submitted prior to project closure.",
+    "Failure to submit reports or meet outputs leads to a 2-year sanction from applying for UMK internal funding."
+  ],
+  "evaluation_criteria": [
+    {
+      "name": "Kualiti Cadangan & Nilai Saintifik (Scientific Merit & Novelty)",
+      "weight": null,
+      "description": "Evaluation of research problem clarity, theoretical framing, novelty, relevance to category objectives, and contribution to knowledge."
+    },
+    {
+      "name": "Kesesuaian Metodologi & Kebolehlaksanaan (Methodological Rigour & Feasibility)",
+      "weight": null,
+      "description": "Robustness of research design, data collection/analysis procedures, realistic work schedule, and ethical considerations (JEP-UMK compliance)."
+    },
+    {
+      "name": "Kewajaran Belanjawan (Budget Justification)",
+      "weight": null,
+      "description": "Appropriateness and cost-effectiveness of requested vote codes against proposed activities, adherence to UMK financial regulations, and prevention of vote splitting."
+    },
+    {
+      "name": "Kebolehcapaian Hasil & Impak (Deliverable Viability & Strategic Impact)",
+      "weight": null,
+      "description": "Feasibility of meeting mandatory minimum KPIs (Q1/Q2 Scopus papers, MyCite, policy reports, or external grant submissions) and alignment with UMK thrusts and KPT priority domains."
+    },
+    {
+      "name": "Kriteria Khusus Mengikut Kategori (Category-Specific Assessment)",
+      "weight": null,
+      "description": "For Strategic/Consortium: Synergy and coherence across sub-projects and clear division of labor; For Rapid Impact: Urgency of problem and practical stakeholder utility within 3-6 months; For Legacy: Viability of mentoring framework and active knowledge transfer to early-career scholars."
+    }
+  ],
+  "key_keywords": [
+    "Mission-Based Grant",
+    "Universiti Malaysia Kelantan (UMK)",
+    "Keusahawanan",
+    "Keusahawanan Kreativiti dan Warisan",
+    "Dasar Sosial dan Komuniti",
+    "KPT Priority Areas",
+    "Next Appointed Leader",
+    "Scopus/WoS Q1/Q2",
+    "Action Plan",
+    "MyCite",
+    "Pakar Rujuk Penyelidikan"
+  ],
+  "summary": "The UMK Mission-Based Grant (First Edition 2026) is an internal competitive funding scheme overseen by the Research Management Centre (RMC) to elevate researcher competitiveness, spur interdisciplinary projects, and generate high-impact scholarly, policy, and community outcomes. Offering five tailored grant streams (Geran Penyelidik Muda, Konsortium, Rapid Impact, Legasi, and Strategik) ranging from RM20,000 to RM100,000 for 3 to 12 months, the scheme mandates strict governance: structured 5-person project teams, designation of a permanent Next Appointed Leader, compliance with UMK procurement vote codes, quadruple-month monitoring, and tangible outputs such as WoS/Scopus Q1/Q2 publications, external grant bids, or stakeholder action plans."
+}
