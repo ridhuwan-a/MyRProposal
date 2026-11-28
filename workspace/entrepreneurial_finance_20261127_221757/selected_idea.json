@@ -1,0 +1,15 @@
+{
+  "idea_id": "IDEA-1",
+  "title": "Algorithmic Alternative Credit Scoring and Smart-Contract Shariah Micro-Financing Architecture for Underserved Rural Agri-Entrepreneurs",
+  "target_theme": "Social Sciences (Business & Finance) / MADANI Big Bold: Empowering MSMEs and Social Enterprises (Anjakan 15) & Agriculture HGHV (Anjakan 13) / MySTIE: Business and Financial Services / Cluster: Social & Economic Wellbeing / Ministry: KUSKOP & KPKM",
+  "core_concept": "Smallholder and rural agro-entrepreneurs face chronic liquidity constraints due to conventional collateral deficits and lack of credit footprints. This Transformative (TRL 2-3) research develops a novel, non-traditional credit risk assessment model using psychometric scoring, telemetry data, and farm gate cash flow surrogates, paired with an automated Shariah-compliant smart-contract micro-equity protocol (Salam-Murabahah hybrid). In collaboration with agritech and rural cooperative financing agencies, the project validates a functioning proof-of-concept micro-financing decision engine that radically lowers default risk and operational verification overhead.",
+  "rubric_alignment": "Fits GET's Transformatif stream (TRL 2-3: restructuring existing microfinance allocation mechanisms into an automated, evidence-backed framework). Directly fulfills MADANI Big Bold 15 (MSME empowerment) and 13 (Agro-based industry), MySTIE Business & Financial Services driver, and KUSKOP priorities. Outputs satisfy the mandatory IP requirement (1 Copyright and 1 Utility Innovation / Patent filing on the algorithmic scoring engine), 2 Scopus/WoS journal articles, 1 Master's/PhD talent, and a validated policy white paper submitted to KUSKOP and Bank Negara Malaysia.",
+  "preliminary_keywords": [
+    "entrepreneurial finance",
+    "alternative credit scoring",
+    "Islamic fintech microfinance",
+    "agri-entrepreneur financing",
+    "smart contract micro equity"
+  ],
+  "estimated_duration_and_scope": "36 months; Budget: RM235,000; Team: PI (Finance/Fintech), Co-PI (Computer Science/AI), Senior Mentor (Professor of Islamic Banking/Finance), 1 Master's by research GRA, partner local cooperative/microfinance institution."
+}

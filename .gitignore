@@ -1,0 +1,26 @@
+# Secret API keys — NEVER push to GitHub
+.env
+
+# Virtual environment & Python caches (recreate per laptop)
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local SQLite LangGraph checkpoints (machine/session state)
+workspace/checkpoints.db
+workspace/checkpoints.db-*
+workspace/*.sqlite
+
+# LaTeX build scratch files (keep .tex and .pdf, ignore intermediate build artifacts)
+*.aux
+*.log
+*.out
+*.bbl
+*.blg
+*.toc
+*.synctex.gz
+
+# Optional: uncomment the 2 lines below ONLY if you do NOT want generated proposals synced across laptops
+# workspace/*
+# !workspace/.gitkeep

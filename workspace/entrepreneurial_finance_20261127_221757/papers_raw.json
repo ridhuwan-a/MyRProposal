@@ -1,0 +1,697 @@
+[
+  {
+    "paper_id": "W7225713785",
+    "source_api": "openalex",
+    "title": "FinTech for Smallholder Agriculture: Digital Credit, Alternative Data and the Future of Rural Finance",
+    "abstract": "Financial technology is frequently presented as a solution to the information, transaction-cost and collateral constraints that limit smallholder farmers' access to formal finance. Yet evidence of widespread mobile-money adoption does not establish that digital finance is financing agricultural production, improving household welfare or allocating risk fairly. This critical narrative review examines how payment systems, digital lending, alternative-data credit scoring and digitally enabled agricultural risk management interact within rural financial markets. Peer-reviewed empirical and methodological literature published from 2007 to 24 August 2026 was considered, alongside influential earlier foundational work, through searches of accessible scholarly indexes and targeted citation and institutional-source checking. The synthesis distinguishes evidence on general-purpose mobile finance from evidence on agricultural borrowing and differentiates predictive credit-scoring performance from causal effects on farm outcomes. Research from sub-Saharan Africa and South Asia indicates that mobile payments can lower transfer frictions and sometimes support input purchases and risk sharing, but farmers' use of digital loans for agricultural investment remains limited in important settings. A recent agricultural lending experiment finds increased investment without consistent average improvements in downstream outcomes, drawing attention to seasonal loan timing. Alternative data can improve repayment prediction in particular populations, although applications to farm borrowers face problems of incomplete digital traces, model drift, correlated weather shocks and potential discrimination. Short-duration loans, poorly disclosed fees and debt-collection practices can undermine the welfare case for digital access. The review proposes a risk-adjusted and rights-aware conception of rural financial inclusion in which loan maturity, farmer consent, data representativeness, risk-sharing arrangements and independently measured borrower outcomes matter as much as application speed. Future evaluation should compare alternative scoring systems and repayment schedules using prospective, seasonally matched designs, transparent welfare endpoints and explicit subgroup audits. Digital finance is a promising infrastructure for rural financial services, but it is not a substitute for agricultural contract design, credible consumer protection or rigorous causal evaluation.",
+    "year": 2026,
+    "authors": [
+      "Sanjiv Kumar"
+    ],
+    "citation_count": 0,
+    "doi": "10.9734/bpi/ebmra/v5/8263",
+    "url": "https://doi.org/10.9734/bpi/ebmra/v5/8263",
+    "venue": "Book Publisher International (a part of SCIENCEDOMAIN International)",
+    "bibtex_key": "kumar2026fintech",
+    "bibtex": "@article{kumar2026fintech,\n  author = {Sanjiv Kumar},\n  title = {{FinTech for Smallholder Agriculture: Digital Credit, Alternative Data and the Future of Rural Finance}},\n  journal = {Book Publisher International (a part of SCIENCEDOMAIN International)},\n  year = {2026},\n  doi = {10.9734/bpi/ebmra/v5/8263},\n  url = {https://doi.org/10.9734/bpi/ebmra/v5/8263}\n}"
+  },
+  {
+    "paper_id": "W4413240038",
+    "source_api": "openalex",
+    "title": "Machine learning for financial inclusion in agriculture: A study of AI-based credit scoring tools in rural Nigeria",
+    "abstract": "This study looks at the impact of artificial intelligence (AI) and machine learning (ML) in increasing financial inclusion through better credit scoring systems, with a focus on rural Nigeria's agricultural industry. Traditional credit models frequently exclude low-income individuals and smallholder farmers since they are based on official credit histories and organised income data. AI/ML-driven models, which use alternative data such as mobile transactions and utility bills, provide a more comprehensive approach to creditworthiness assessment. The review examines key algorithms such as logistic regression and random forests, as well as their benefits and ethical concerns, such as data privacy, algorithmic bias, and transparency. It also showcases real-world applications, such as Carbon in Nigeria and mobile-based loans in Kenya, which demonstrate better access to credit. However, significant challenges remain, such as digital illiteracy, inadequate infrastructure, and insufficient regulatory frameworks. According to the paper, while AI has great promise, its success is dependent on supportive policy, ethical oversight, and investments in digital infrastructure. Future study should look at the true impact of digital credit instruments on rural lives, as well as how these technologies might be tailored to promote social fairness and sustainable development.",
+    "year": 2025,
+    "authors": [
+      "Babarinde Taofeek Olajide",
+      "Chijioke Cyriacus Ekechi",
+      "Taoheed Olawale POPOOLA",
+      "Oguntoye George Adeshina",
+      "Selasi Ayittey",
+      "Peter Chika Ozo-ogueji"
+    ],
+    "citation_count": 5,
+    "doi": "10.30574/wjarr.2025.27.2.2884",
+    "url": "https://doi.org/10.30574/wjarr.2025.27.2.2884",
+    "venue": "World Journal of Advanced Research and Reviews",
+    "bibtex_key": "olajide2025machine",
+    "bibtex": "@article{olajide2025machine,\n  author = {Babarinde Taofeek Olajide and Chijioke Cyriacus Ekechi and Taoheed Olawale POPOOLA and Oguntoye George Adeshina and Selasi Ayittey and Peter Chika Ozo-ogueji},\n  title = {{Machine learning for financial inclusion in agriculture: A study of AI-based credit scoring tools in rural Nigeria}},\n  journal = {World Journal of Advanced Research and Reviews},\n  year = {2025},\n  doi = {10.30574/wjarr.2025.27.2.2884},\n  url = {https://doi.org/10.30574/wjarr.2025.27.2.2884}\n}"
+  },
+  {
+    "paper_id": "W3203155100",
+    "source_api": "openalex",
+    "title": "Poster: A Scoping Review of Alternative Credit Scoring Literature",
+    "abstract": "This paper covers a scoping review to establish the breadth of alternative credit scoring literature. The field is nascent and gaining popularity due to the crucial role alternative data is playing to accelerate financial inclusion. Historically, evaluating creditworthiness required availability of past financial activity such as loan repayment. Such stringent requirements rendered people with little or no financial history ‘credit invisible’. Advancements in Artificial Intelligence and Machine Learning have enabled scoring algorithms to work with non-financial data such as digital footprints from mobile devices and psychometric data to compute credit scores. Although the largest portion of ‘credit invisibles’ are in developing economies, research in the area is predominantly originating from developed economies and most alternative credit scoring models are trained with data from developed economies. There is need for more research from developing contexts and utilization of alternative data from populations with a smaller digital footprint.",
+    "year": 2021,
+    "authors": [
+      "Rebecca Njuguna",
+      "Karen Sowon"
+    ],
+    "citation_count": 47,
+    "doi": "10.1145/3460112.3471972",
+    "url": "https://doi.org/10.1145/3460112.3471972",
+    "venue": "ACM SIGCAS Conference on Computing and Sustainable Societies (COMPASS)",
+    "bibtex_key": "njuguna2021poster",
+    "bibtex": "@article{njuguna2021poster,\n  author = {Rebecca Njuguna and Karen Sowon},\n  title = {{Poster: A Scoping Review of Alternative Credit Scoring Literature}},\n  journal = {ACM SIGCAS Conference on Computing and Sustainable Societies (COMPASS)},\n  year = {2021},\n  doi = {10.1145/3460112.3471972},\n  url = {https://doi.org/10.1145/3460112.3471972}\n}"
+  },
+  {
+    "paper_id": "W2926621973",
+    "source_api": "openalex",
+    "title": "Rural Credit Constraint and Informal Rural Credit Accessibility in China",
+    "abstract": "This paper investigates the effects of rural households’ demographic characteristics on formal credit constraint, and explores the relationship between informal and formal lending in rural China. Using 2013 China’s Household Finance survey data, the authors apply probit regression models to investigate the effects of demographic factors on formal credit constraint and the household’s decision to borrow from informal credit sources. In addition, the endogenous switching regression model is applied to evaluate the impact of credit constraint on the welfare of rural farm households. The empirical evidence confirms that age, family size, annual household nonagricultural income, level of education, and history of informal borrowing have significant influence over credit constraint. Moreover, annual household nonagricultural income, the presence of children, borrowing from social networks and monthly communication expenses significantly impact rural households’ decision to utilise informal borrowing. Results from the endogenous switching regression model suggest that credit constraint by formal credit sources has no impact on household consumption.",
+    "year": 2019,
+    "authors": [
+      "Liqiong Lin",
+      "Weizhuo Wang",
+      "Christopher E. C. Gan",
+      "David A. Cohen",
+      "Quang Thi Thieu Nguyen"
+    ],
+    "citation_count": 73,
+    "doi": "10.3390/su11071935",
+    "url": "https://doi.org/10.3390/su11071935",
+    "venue": "Sustainability",
+    "bibtex_key": "lin2019rural",
+    "bibtex": "@article{lin2019rural,\n  author = {Liqiong Lin and Weizhuo Wang and Christopher E. C. Gan and David A. Cohen and Quang Thi Thieu Nguyen},\n  title = {{Rural Credit Constraint and Informal Rural Credit Accessibility in China}},\n  journal = {Sustainability},\n  year = {2019},\n  doi = {10.3390/su11071935},\n  url = {https://doi.org/10.3390/su11071935}\n}"
+  },
+  {
+    "paper_id": "W2902857329",
+    "source_api": "openalex",
+    "title": "Alternative Scoring Factors using Non-Financial Data for Credit Decisions in Agricultural Microfinance",
+    "abstract": "Financial exclusion has a major socio-economic impact on the poor and unbanked. Financially excluded smallholder farmers face challenges accessing credit facilities to fund their farming activities because they lack the financial history data required to create credit scores for credit risk evaluations. Non-financial data sources such as mobile applications have been proposed for the development of credit scoring models. However, context-specific alternative scoring factors which are independent of financial history information, must be developed for credit decision systems that use nonfinancial data. This research proposes an approach to developing alternative scoring factors based on stakeholder's requirements. An example of implementation of the proposed method is given using data collected from farmers in rural Cambodia through surveys and a mobile application. Alternative scoring factors are developed based on stakeholder's requirements and collected data. Multiple logistic regression and support vector machine models are trained and tested on this data to evaluate the selected factors. Models are compared by area under the receiver operating characteristics curve values and accuracy. Additional considerations are made to determine the most suitable model in this context. This stakeholder requirements-based approach can be used to design credit decision systems using nonfinancial data for financially excluded persons and facilitate greater financial inclusion.",
+    "year": 2018,
+    "authors": [
+      "Naomi Simumba",
+      "Suguru Okami",
+      "Akira Kodaka",
+      "Naohiko Kohtake"
+    ],
+    "citation_count": 21,
+    "doi": "10.1109/syseng.2018.8544442",
+    "url": "https://doi.org/10.1109/syseng.2018.8544442",
+    "venue": "IEEE International Symposium on Systems Engineering",
+    "bibtex_key": "simumba2018alternative",
+    "bibtex": "@article{simumba2018alternative,\n  author = {Naomi Simumba and Suguru Okami and Akira Kodaka and Naohiko Kohtake},\n  title = {{Alternative Scoring Factors using Non-Financial Data for Credit Decisions in Agricultural Microfinance}},\n  journal = {IEEE International Symposium on Systems Engineering},\n  year = {2018},\n  doi = {10.1109/syseng.2018.8544442},\n  url = {https://doi.org/10.1109/syseng.2018.8544442}\n}"
+  },
+  {
+    "paper_id": "W4394584698",
+    "source_api": "openalex",
+    "title": "Heterogeneous regional effects of rural credit on agricultural production in Brazil",
+    "abstract": "Access to rural credit has been persistently heterogeneous across Brazilian regions over time. This work aimed to estimate the regional effects of rural credit on agricultural production due to the heterogeneity observed in access to credit. Based on data from the 2017 Agricultural Census and climate variables, the effect of rural credit was estimated by standard regressions, combined with the entropy balancing technique. The results show positive and significant effects of rural credit on Brazilian agricultural production, even after controlling for observed covariates. This result was consistent even after balancing the covariates with regard to entropy. The effect of rural credit proved to be heterogeneous across Brazilian regions, being positive and significant for regions with greater access to rural credit and statistically null in less credit-intensive regions. Furthermore, estimates show that technical assistance is an important transmission mechanism of the rural credit effect.",
+    "year": 2024,
+    "authors": [
+      "Diogo Brito Sobreira",
+      "Francisco José Silva Tabosa",
+      "Edward Martins Costa",
+      "Ahmad Saeed Khan"
+    ],
+    "citation_count": 28,
+    "doi": "10.1590/1806-9479.2023.271082",
+    "url": "https://doi.org/10.1590/1806-9479.2023.271082",
+    "venue": "Revista de Economia e Sociologia Rural",
+    "bibtex_key": "sobreira2024heterogeneous",
+    "bibtex": "@article{sobreira2024heterogeneous,\n  author = {Diogo Brito Sobreira and Francisco José Silva Tabosa and Edward Martins Costa and Ahmad Saeed Khan},\n  title = {{Heterogeneous regional effects of rural credit on agricultural production in Brazil}},\n  journal = {Revista de Economia e Sociologia Rural},\n  year = {2024},\n  doi = {10.1590/1806-9479.2023.271082},\n  url = {https://doi.org/10.1590/1806-9479.2023.271082}\n}"
+  },
+  {
+    "paper_id": "W2134343547",
+    "source_api": "openalex",
+    "title": "Application of Recursive Partitioning to Agricultural Credit Scoring",
+    "abstract": "Recursive Partitioning Algorithm (RPA) is introduced as a technique for credit scoring analysis, which allows direct incorporation of misclassification costs. This study corroborates nonagricultural credit studies, which indicate that RPA outperforms logistic regression based on within-sample observations. However, validation based on more appropriate out-of-sample observations indicates that logistic regression is superior under some conditions. Incorporation of misclassification costs can influence the creditworthiness decision.",
+    "year": 1999,
+    "authors": [
+      "Michael P. Novak",
+      "Eddy L. LaDue"
+    ],
+    "citation_count": 14,
+    "doi": "10.1017/s0081305200028818",
+    "url": "https://doi.org/10.1017/s0081305200028818",
+    "venue": "Journal of Agricultural and Applied Economics",
+    "bibtex_key": "novak1999application",
+    "bibtex": "@article{novak1999application,\n  author = {Michael P. Novak and Eddy L. LaDue},\n  title = {{Application of Recursive Partitioning to Agricultural Credit Scoring}},\n  journal = {Journal of Agricultural and Applied Economics},\n  year = {1999},\n  doi = {10.1017/s0081305200028818},\n  url = {https://doi.org/10.1017/s0081305200028818}\n}"
+  },
+  {
+    "paper_id": "W4388912380",
+    "source_api": "openalex",
+    "title": "The Role of Rural Credit in Agricultural Technology Adoption: The Case of Boro Rice Farming in Bangladesh",
+    "abstract": "Rice agriculture provides millions of households with a steady source of income and employment. However, for small and marginal farmers, the exorbitant cost of production inputs presents a formidable obstacle in their pursuit of acquiring it. Credit constraints are a significant impediment to the adoption of agricultural technologies. Therefore, this paper identifies the determinant of access to rural credit and its impact on Boro rice production technology adoption in Bangladesh using cross-sectional data. The study employed probit regression, propensity score matching (PSM), inverse probability weighting (IPW), and inverse probability weighted regression adjustment (IPWRA) techniques. The findings indicate that age, family size, working members, and involvement in safety net programs negatively and significantly influence access to rural credit, while earning persons in the family, literacy, rice farming experience, remittance, and total income positively influence access to rural credit. The positive and significant ATT values suggested that access to rural credit has a positive and significant effect on technology adoption and the level of technology use. It was also found that access to rural credit has a heterogeneous effect. In particular, non-government organization (NGO) credit has a more significant impact on technology adoption than formal bank credit. Access to credit and the adoption of agricultural technologies can be greatly improved with the help of a location-specific rural credit policy and strong monitoring from the formal banking sector.",
+    "year": 2023,
+    "authors": [
+      "Shah Johir Rayhan",
+      "Md. Sadique Rahman",
+      "Kaiyu Lyu"
+    ],
+    "citation_count": 58,
+    "doi": "10.3390/agriculture13122179",
+    "url": "https://doi.org/10.3390/agriculture13122179",
+    "venue": "Agriculture",
+    "bibtex_key": "rayhan2023role",
+    "bibtex": "@article{rayhan2023role,\n  author = {Shah Johir Rayhan and Md. Sadique Rahman and Kaiyu Lyu},\n  title = {{The Role of Rural Credit in Agricultural Technology Adoption: The Case of Boro Rice Farming in Bangladesh}},\n  journal = {Agriculture},\n  year = {2023},\n  doi = {10.3390/agriculture13122179},\n  url = {https://doi.org/10.3390/agriculture13122179}\n}"
+  },
+  {
+    "paper_id": "W7154626801",
+    "source_api": "openalex",
+    "title": "The Role of Non-Agricultural Rural Activities in the Transformation of Rural Areas in Kediri Regency",
+    "abstract": "Rural-to-urban transformation is marked by increasing population movement and a shift from agricultural to non-agricultural sectors. This transformation reflects the impact of urbanization on rural areas, resulting in economic diversification and job pluralism. Non-agricultural rural activities provide alternative income sources, especially for households with limited or no agricultural land, contributing to labor absorption, economic growth, and poverty reduction. Kediri Regency in East Java exemplifies this phenomenon, with 29 villages reclassified as urban according to the Central Bureau of Statistic Regulation No.37 of 2010. This study aims to analyze non-agricultural rural activities in the context of rural transformation in Kediri Regency. It examines external and internal driving factors as well as the outcomes of such activities. A quantitative approach was used, including descriptive statistical analysis and Geographic Information Systems (GIS). A scoring method identified the most influential drivers and outcomes. The study used multistage sampling area and snowball techniques focusing on non-agricultural households in three villages: Bringin, Gempolan, and Petok, each with varying proximity to primary and secondary cities. Findings show that proximity to urban centers is the main external driver in Bringin, while physical capital dominates in Gempolan and Petok. Internally, innovation drives non-agricultural activities in Bringin and Petok, whereas access to credit is more influential in Gempolan. Income improvement is the most reported outcome across all villages. The research concludes with policy recommendations to support rural development programs aligned with the most significant influencing factors, fostering diversification and sustainable rural transformation.",
+    "year": 2023,
+    "authors": [
+      "Isnaini Nur Husna"
+    ],
+    "citation_count": 1,
+    "doi": "10.14710/ijpd.8.2.54-62",
+    "url": "https://doi.org/10.14710/ijpd.8.2.54-62",
+    "venue": "The Indonesian Journal of Planning and Development",
+    "bibtex_key": "husna2023role",
+    "bibtex": "@article{husna2023role,\n  author = {Isnaini Nur Husna},\n  title = {{The Role of Non-Agricultural Rural Activities in the Transformation of Rural Areas in Kediri Regency}},\n  journal = {The Indonesian Journal of Planning and Development},\n  year = {2023},\n  doi = {10.14710/ijpd.8.2.54-62},\n  url = {https://doi.org/10.14710/ijpd.8.2.54-62}\n}"
+  },
+  {
+    "paper_id": "W4407023719",
+    "source_api": "openalex",
+    "title": "Presenting a Smart Sukuk Model for Islamic Microfinance Institutions in Bangladesh: Towards Achieving SDGs",
+    "abstract": "The Islamic bonds and debts, according to Islamic Shariah, are referred to as Sukuk, which provides cheaper and interest-free funding options for businesses and lower-risk bonds for individual investors. This study aims to present a novel fintech-based (Smart) SRI Sukuk model that can be useful for Islamic microfinance institutions (IMFIs) of Bangladesh in managing the source of funds. This study adopted a systematic literature review approach to assess the benefits of using Smart SRI Sukuk for IMFIs. In addition, 15 experts on Islamic finance were interviewed to determine the best possible ways to integrate technology into the SRI Sukuk model. The outcomes of this study have confirmed the effectiveness of using a blockchain and smart contract-based SRI Sukuk for managing the source funds of Islamic microfinance institutions in Bangladesh. The Smart SRI Sukuk can be immensely beneficial for IMFIs that always find it difficult to arrange the source funds and manage those in an efficient manner. This study also focuses on emancipating the poor from the vicious cycle of poverty through implementing Islamic microfinance system, and thus contributing to achieving the sustainable development goals (SDGs). Future researchers and experts in Islamic finance will also find the ideas presented in this research helpful.",
+    "year": 2024,
+    "authors": [
+      "Niaz Makhdum Muhammad",
+      "Salina Kassim",
+      "Nur Farhah Mahadi",
+      "Engku Rabiah Adawiah Engku Ali"
+    ],
+    "citation_count": 0,
+    "doi": "10.14421/ekbis.2024.8.2.2278",
+    "url": "https://doi.org/10.14421/ekbis.2024.8.2.2278",
+    "venue": "EkBis Jurnal Ekonomi dan Bisnis",
+    "bibtex_key": "muhammad2024presenting",
+    "bibtex": "@article{muhammad2024presenting,\n  author = {Niaz Makhdum Muhammad and Salina Kassim and Nur Farhah Mahadi and Engku Rabiah Adawiah Engku Ali},\n  title = {{Presenting a Smart Sukuk Model for Islamic Microfinance Institutions in Bangladesh: Towards Achieving SDGs}},\n  journal = {EkBis Jurnal Ekonomi dan Bisnis},\n  year = {2024},\n  doi = {10.14421/ekbis.2024.8.2.2278},\n  url = {https://doi.org/10.14421/ekbis.2024.8.2.2278}\n}"
+  },
+  {
+    "paper_id": "W7127244412",
+    "source_api": "openalex",
+    "title": "Analysing the opportunities of using a smart Sukuk model for Islamic microfinance institutions in Bangladesh",
+    "abstract": "Sukukoffers lower-risk Islamic bonds for individual investors. It also provides more affordable, interest-free funding choices for enterprises. This study proposes an innovative fintech-based (Smart) SRI Sukuk model thattheIslamic microfinance institutions (IMFIs) in Bangladesh mayfind veryhelpful in managing their funding sources. A thorough literature review methodology was used in this study to evaluate the advantages of Smart SRI Sukuk for IMFIs. Additionally, in order to ascertain the most effective methods for incorporating technologyinto the SRI Sukuk model, fifteen Islamic finance specialists were questioned. According to the study's findings, controlling the source funds of Islamic microfinance institutions in Bangladesh through the use of a blockchain and smart contract-based SRI Sukuk is an effective strategy.If implemented properly, thismodel can be very beneficial for theIMFIs who consistently struggle to organize, source money,and manage them effectively. The concepts this study presents will also be useful to future scholars and Islamic financial specialists.",
+    "year": 2025,
+    "authors": [
+      "Niaz Makhdum Muhammad",
+      "Salina Kassim",
+      "Nur Farhah Mahadi"
+    ],
+    "citation_count": 0,
+    "doi": null,
+    "url": "http://irep.iium.edu.my/121489/7/121489_%20Analysing%20the%20opportunities.pdf",
+    "venue": "The International Islamic University Malaysia Repository (The International Islamic University Malaysia)",
+    "bibtex_key": "muhammad2025analysing",
+    "bibtex": "@article{muhammad2025analysing,\n  author = {Niaz Makhdum Muhammad and Salina Kassim and Nur Farhah Mahadi},\n  title = {{Analysing the opportunities of using a smart Sukuk model for Islamic microfinance institutions in Bangladesh}},\n  journal = {The International Islamic University Malaysia Repository (The International Islamic University Malaysia)},\n  year = {2025},\n  url = {http://irep.iium.edu.my/121489/7/121489_%20Analysing%20the%20opportunities.pdf}\n}"
+  },
+  {
+    "paper_id": "W7118654012",
+    "source_api": "openalex",
+    "title": "Implementation of Blockchain-Based Smart Contracts in Islamic Finance: Opportunities and Challenges",
+    "abstract": "This study examines the implementation of blockchain-based smart contracts in Islamic finance, focusing on the opportunities and challenges arising from their integration into contemporary financial systems. The scope of the research includes the technological characteristics of smart contracts, their compatibility with Sharia principles, and their potential applications across Islamic financial products such as sukuk, mudarabah, and murabahah. The main objective of this study is to analyze how smart contracts can enhance transparency, trust, and efficiency while identifying the legal, technical, and regulatory barriers that may hinder their adoption. Using a qualitative descriptive method supported by literature analysis from recent academic studies, regulatory reports, and case examples, this research evaluates both the transformative potential and practical constraints of blockchain technology in Islamic finance. The findings reveal that smart contracts offer significant benefits such as reduced transaction costs, improved compliance monitoring, and enhanced security. However, issues related to Sharia oversight, technological readiness, and regulatory frameworks remain substantial challenges. The study concludes that while blockchain-based smart contracts align with several objectives of Sharia, particularly transparency and justice, their widespread implementation requires collaborative efforts between technologists, Sharia scholars, and regulators to ensure both technological reliability and Sharia compliance.",
+    "year": 2025,
+    "authors": [
+      "Retno Endah Kusuma Wardani"
+    ],
+    "citation_count": 10,
+    "doi": "10.38073/dies.v4i2.3760",
+    "url": "https://doi.org/10.38073/dies.v4i2.3760",
+    "venue": "Dalwa Islamic Economic Studies Jurnal Ekonomi Syariah",
+    "bibtex_key": "wardani2025implementation",
+    "bibtex": "@article{wardani2025implementation,\n  author = {Retno Endah Kusuma Wardani},\n  title = {{Implementation of Blockchain-Based Smart Contracts in Islamic Finance: Opportunities and Challenges}},\n  journal = {Dalwa Islamic Economic Studies Jurnal Ekonomi Syariah},\n  year = {2025},\n  doi = {10.38073/dies.v4i2.3760},\n  url = {https://doi.org/10.38073/dies.v4i2.3760}\n}"
+  },
+  {
+    "paper_id": "W7220309101",
+    "source_api": "openalex",
+    "title": "Shariah in the Age of Blockchain: Rethinking Legal Authority and Smart Contracts in Decentralized Islamic Finance",
+    "abstract": "The emergence of blockchain technology and smart contracts is fundamentally transforming the architecture of financial systems, challenging traditional notions of legal authority, contractual enforcement, and institutional governance. Within this context, Islamic finance faces a critical question: how can Shariah-based legal principles be operationalized in decentralized, code-driven environments where authority is embedded in algorithms rather than institutions? This study addresses this challenge by reconceptualizing Shariah within the framework of decentralized finance (DeFi), proposing a novel model termed Algorithmic Shariah Governance (ASG). Employing a qualitative conceptual approach that integrates Islamic legal theory, blockchain architecture, and financial governance, the study demonstrates that smart contracts can function as programmable compliance mechanisms aligned with core Shariah principles such as transparency, fairness, and risk-sharing. However, the findings also reveal a fundamental tension between decentralized automation and the interpretive nature of Islamic jurisprudence. To address this, the study proposes a hybrid governance model that combines algorithmic enforcement with human-centered Shariah oversight. This research advances a theoretical shift from institution-based authority to code-mediated legal governance, positioning Islamic law as adaptable to emerging financial technologies. By bridging Shariah and blockchain, the study contributes a transformative framework for rethinking legal authority in the evolving landscape of decentralized Islamic finance.",
+    "year": 2025,
+    "authors": [
+      "Wandy Zulkarnaen"
+    ],
+    "citation_count": 2,
+    "doi": "10.47353/jcils.v1i1.371",
+    "url": "https://doi.org/10.47353/jcils.v1i1.371",
+    "venue": "Journal of Contemporary Islamic Law and Studies",
+    "bibtex_key": "zulkarnaen2025shariah",
+    "bibtex": "@article{zulkarnaen2025shariah,\n  author = {Wandy Zulkarnaen},\n  title = {{Shariah in the Age of Blockchain: Rethinking Legal Authority and Smart Contracts in Decentralized Islamic Finance}},\n  journal = {Journal of Contemporary Islamic Law and Studies},\n  year = {2025},\n  doi = {10.47353/jcils.v1i1.371},\n  url = {https://doi.org/10.47353/jcils.v1i1.371}\n}"
+  },
+  {
+    "paper_id": "W7154894230",
+    "source_api": "openalex",
+    "title": "Crowdfunding, Blockchain, and Smart Contracts in Islamic Finance: Evaluating Compliance with Maqasid al-Shariah",
+    "abstract": "Purpose: The rapid advancement of financial technology (FinTech) offers significant opportunities to strengthen Shariah-compliant financial systems through innovations such as crowdfunding, blockchain, and smart contracts. These technologies can enhance transparency, governance, and financial inclusion in line with the ethical and socio-economic objectives of Maqasid al-Shariah. This study systematically reviews how Islamic FinTech innovations are designed, implemented, and governed, and how they contribute to key maqasid objectives, particularly justice, transparency, and inclusive finance. Methodology: A systematic literature review was conducted following PRISMA guidelines. Thirty-six peer-reviewed conceptual, empirical, and case-based studies were analyzed to examine the structures, applications, and governance mechanisms of Islamic FinTech solutions. Results: The findings show that Islamic crowdfunding effectively mobilizes capital for SMEs and social-impact initiatives when based on equity and profit-sharing contracts, although governance and Shariah oversight challenges remain. Blockchain technology demonstrates strong potential to improve auditability, reduce information asymmetry, and support Shariah-compliant validation across zakat, waqf, and sukuk. Smart contracts offer promise in automating permissible transactions and strengthening compliance, but require careful jurisprudential design to maintain contractual intent and flexibility. Collectively, these technologies advance maqasid objectives such as wealth protection, justice, equitable distribution, and financial inclusion, subject to regulatory harmonization and robust Shariah governance. Novelty and contribution: The study provides a consolidated maqasid-oriented synthesis of Islamic FinTech research, highlighting gaps in empirical validation and maqasid-based evaluation frameworks. Practical and social implications: The findings inform regulators, Islamic financial institutions, and FinTech developers seeking to design ethical, inclusive, and transparent Shariah-compliant financial systems.",
+    "year": 2026,
+    "authors": [
+      "Ibrahim Adeniyi Abdur-Rauf",
+      "Engku Muhammad Tajuddin Engku Ali",
+      "Muhideen Amusa Babatunde",
+      "Adekunle Daoud Balogun"
+    ],
+    "citation_count": 3,
+    "doi": "10.65820/ejems-4vol2-issue1-2026",
+    "url": "https://doi.org/10.65820/ejems-4vol2-issue1-2026",
+    "venue": "Elicit Journal of Economics and Management Studies",
+    "bibtex_key": "abdurrauf2026crowdfunding",
+    "bibtex": "@article{abdurrauf2026crowdfunding,\n  author = {Ibrahim Adeniyi Abdur-Rauf and Engku Muhammad Tajuddin Engku Ali and Muhideen Amusa Babatunde and Adekunle Daoud Balogun},\n  title = {{Crowdfunding, Blockchain, and Smart Contracts in Islamic Finance: Evaluating Compliance with Maqasid al-Shariah}},\n  journal = {Elicit Journal of Economics and Management Studies},\n  year = {2026},\n  doi = {10.65820/ejems-4vol2-issue1-2026},\n  url = {https://doi.org/10.65820/ejems-4vol2-issue1-2026}\n}"
+  },
+  {
+    "paper_id": "W4412662747",
+    "source_api": "openalex",
+    "title": "Integration of Blockchain-Based Smart Contracts as a Solution for Automation and Sharia Compliance in Islamic Banking Products",
+    "abstract": "The integration of blockchain-based smart contracts technology has emerged as an innovative solution in banking. The utilization of blockchain technology and smart contracts offers great potential in improving operational efficiency and compliance with Shariah principles in Islamic banking products. Overall, blockchain-based smart contracts have the potential to overhaul the traditional way of providing Islamic banking services, by providing more efficient, transparent, and inclusive solutions. This research emphasizes the need for technological readiness and supportive policies for the successful implementation of this technology in the Islamic banking sector. This article discusses the potential use of smart contracts in strengthening automation and sharia compliance in Islamic banking products, focusing on the role smart contracts can play in increasing Islamic financial inclusion and expanding access to Islamic banking services and how prepared Islamic financial institutions are to adopt blockchain technology and smart contracts. That way, the utilization of blockchain-based smart contracts integration can be seen as better to bring significant changes in the Islamic banking sector, both in terms of increasing efficiency and in strengthening sharia principles which are the main foundation of the Islamic financial system.",
+    "year": 2025,
+    "authors": [
+      "Adinda Intan Cahyani",
+      "Baidhowi"
+    ],
+    "citation_count": 6,
+    "doi": "10.15294/llrq.v11i1.22661",
+    "url": "https://doi.org/10.15294/llrq.v11i1.22661",
+    "venue": "Law Research Review Quarterly",
+    "bibtex_key": "cahyani2025integration",
+    "bibtex": "@article{cahyani2025integration,\n  author = {Adinda Intan Cahyani and Baidhowi},\n  title = {{Integration of Blockchain-Based Smart Contracts as a Solution for Automation and Sharia Compliance in Islamic Banking Products}},\n  journal = {Law Research Review Quarterly},\n  year = {2025},\n  doi = {10.15294/llrq.v11i1.22661},\n  url = {https://doi.org/10.15294/llrq.v11i1.22661}\n}"
+  },
+  {
+    "paper_id": "W4416827584",
+    "source_api": "openalex",
+    "title": "THE APPLICATION OF BLOCKCHAIN TECHNOLOGY AND SMART CONTRACTS IN SHARIA FINTECH: OPPORTUNITIES AND CHALLENGES",
+    "abstract": "The rapid growth of financial technology (fintech) has transformed the global economic landscape, including the Islamic finance sector, which seeks to align innovation with Shariah principles. This study aims to analyze the opportunities and challenges of applying blockchain technology and smart contracts in the Islamic fintech ecosystem, particularly in the context of strengthening Islamic financial principles in the digital era. It employs a Systematic Literature Review (SLR) approach combined with qualitative descriptive analysis of fifteen scientific articles indexed in Scopus, ScienceDirect, Garuda, and Sinta, covering the period from 2020 to 2025. The data was analyzed thematically to identify patterns of findings, research gaps, and academic and practical implications. The results indicate that blockchain technology and smart contracts have the potential to enhance transparency, efficiency, and accountability in Islamic financial transactions. Their implementation also opens opportunities for product innovation, such as smart sukuk and Islamic crowdfunding, which foster Shariah-based financial inclusion. However, challenges remain, including unclear Shariah digital regulations, technological complexity, low digital literacy, and issues of ethics and data security. The synthesis of findings highlights the need for collaboration among regulators, technology experts, and scholars to develop adaptive and Shariah-compliant fintech standards.",
+    "year": 2025,
+    "authors": [
+      "Imam Mabrur",
+      "Ahadiah Agustina"
+    ],
+    "citation_count": 2,
+    "doi": "10.54373/ifijeb.v5i4.4409",
+    "url": "https://doi.org/10.54373/ifijeb.v5i4.4409",
+    "venue": "Indo-Fintech Intellectuals Journal of Economics and Business",
+    "bibtex_key": "mabrur2025application",
+    "bibtex": "@article{mabrur2025application,\n  author = {Imam Mabrur and Ahadiah Agustina},\n  title = {{THE APPLICATION OF BLOCKCHAIN TECHNOLOGY AND SMART CONTRACTS IN SHARIA FINTECH: OPPORTUNITIES AND CHALLENGES}},\n  journal = {Indo-Fintech Intellectuals Journal of Economics and Business},\n  year = {2025},\n  doi = {10.54373/ifijeb.v5i4.4409},\n  url = {https://doi.org/10.54373/ifijeb.v5i4.4409}\n}"
+  },
+  {
+    "paper_id": "W7212149352",
+    "source_api": "openalex",
+    "title": "A Blockchain-Based Cash Waqf Model for Financing Ultra-Micro Enterprises in Indonesia",
+    "abstract": "Background: Ultra-micro enterprises in Indonesia continue to face limited access to formal financing because of inadequate collateral, weak financial records, irregular cash flows, and high administrative costs. Cash waqf has the potential to provide sustainable financing, but its implementation is constrained by fragmented institutional records, limited transparency, weak accountability, and low public trust. Research Gap: The existing literature remains largely disconnected between Islamic microfinance, cash waqf governance, and blockchain applications. Limited discussion exists of a model designed specifically for Indonesia that brings together the protection of the waqf principal, institutional responsibilities, and permissioned blockchain governance for ultra-micro enterprise financing. Novelty: This study develops a blockchain-based cash-waqf model that integrates institutional actors (waqif, LKS-PWU, registered nazhir, Indonesian Waqf Board, Micro Waqf Banks, Sharia supervisory boards, auditors, mentors, and ultra-micro enterprises) through a permissioned consortium blockchain. It distinguishes blockchain as governance infrastructure from cryptocurrency, separates financial settlement from recordkeeping, and incorporates privacy-by-design through off-chain data protection. Method: A qualitative descriptive-analytical approach based on library research and document analysis was employed. Data were obtained from peer-reviewed publications, scholarly books, regulations, government documents, and institutional reports concerning cash waqf, Micro Waqf Banks, Islamic microfinance, blockchain, smart contracts, and financial inclusion. Data were analysed through descriptive, qualitative content, and thematic analyses. Results: The proposed model uses a permissioned consortium blockchain where all financial transactions remain in Indonesian rupiah while blockchain records approvals, fund allocations, disbursements, repayments, mentoring, audits, and impact reports. Smart contracts support operational stages including programme approval, beneficiary screening, gradual disbursement, repayment tracking, and auditing. Sensitive personal information is stored separately in secure off-chain databases. The integration of these mechanisms enhances transparency, institutional coordination, accountability, and efficient fund distribution while preserving the principal value of cash waqf. Conclusion: Blockchain can strengthen the governance of cash-waqf financing when supported by clear institutional responsibilities, Sharia supervision, data protection, cybersecurity, and regulatory compliance. The proposed model remains conceptual and requires expert validation, prototype development, and pilot implementation.",
+    "year": 2026,
+    "authors": [
+      "Shofia Mauizotun Hasanah",
+      "Dewi Sartika Nasution",
+      "Imronjana Syapriatama",
+      "Dony Handriawan"
+    ],
+    "citation_count": 0,
+    "doi": "10.62159/sembj.v7i3.2724",
+    "url": "https://doi.org/10.62159/sembj.v7i3.2724",
+    "venue": "Sharia Economic and Management Business Journal (SEMBJ)",
+    "bibtex_key": "hasanah2026blockchain",
+    "bibtex": "@article{hasanah2026blockchain,\n  author = {Shofia Mauizotun Hasanah and Dewi Sartika Nasution and Imronjana Syapriatama and Dony Handriawan},\n  title = {{A Blockchain-Based Cash Waqf Model for Financing Ultra-Micro Enterprises in Indonesia}},\n  journal = {Sharia Economic and Management Business Journal (SEMBJ)},\n  year = {2026},\n  doi = {10.62159/sembj.v7i3.2724},\n  url = {https://doi.org/10.62159/sembj.v7i3.2724}\n}"
+  },
+  {
+    "paper_id": "W4415492602",
+    "source_api": "openalex",
+    "title": "Smart Contracts and the Islamic Finance Industry",
+    "abstract": "This study aims to examine the development of research on the topic of “Islamic Smart Contracts” and potential research plans based on journals published on this theme. This research uses a qualitative method with a bibliometric analysis approach. The data used is secondary data on the theme “Islamic Smart Contract” from the Scopus database, with a total of 74 journal articles. The data was then processed and analyzed using the VosViewer application to map the bibliometric development of “Islamic Smart Contract” research worldwide. The results of the study found 5 clusters with the most frequently used words being smart contract, technology, blockchain, contract, transaction, fintech, blockchain technology, and islamic finance. Then, the research path topics related to Islamic Smart Contracts are Blockchain for Islamic Finance, Fintech in the Islamic Finance Industry, Smart Contracts and Cryptocurrency in Islamic Finance, Smart Contract in Sukuk and Waqf, and Islamic Smart Contracts in Banking.",
+    "year": 2025,
+    "authors": [
+      "Mimma Maripatul Uula"
+    ],
+    "citation_count": 11,
+    "doi": "10.58968/jiel.v6i1.631",
+    "url": "https://doi.org/10.58968/jiel.v6i1.631",
+    "venue": "Journal of Islamic Economic Literatures",
+    "bibtex_key": "uula2025smart",
+    "bibtex": "@article{uula2025smart,\n  author = {Mimma Maripatul Uula},\n  title = {{Smart Contracts and the Islamic Finance Industry}},\n  journal = {Journal of Islamic Economic Literatures},\n  year = {2025},\n  doi = {10.58968/jiel.v6i1.631},\n  url = {https://doi.org/10.58968/jiel.v6i1.631}\n}"
+  },
+  {
+    "paper_id": "W4407146863",
+    "source_api": "openalex",
+    "title": "An Innovative AI Blockchain Framework for Islamic Microfinancing",
+    "abstract": "The digital economy has undergone significant transformations with blockchain becoming a household name in the fintech environment. Besides powering cryptocurrencies, blockchain technology enables power transactions in a variety of forms and enables decentralization which may reduce transaction costs. Islamic microfinance has become important with many new institutions arising in order to satisfy the demand for microfinance services while ensuring that these services comply with the Shariah Law. Cost of transactions and low degree of digitalization are the major obstacles with current solutions. We present an innovative blockchain artificial intelligence framework for the optimization of Islamic microfinance service provisioning as well as providing financial and transaction services in order to ease transactions and make them more secure and readily available. The framework was evaluated on a large dataset from the Central African Republic, and we could demonstrate strong performance of the AI-blockchain framework. The framework provides a viable solution for Islamic microfinancing to enhance transactions services and overcome some of the existing challenges with Islamic finance.",
+    "year": 2022,
+    "authors": [
+      "Klemens Katterbauer",
+      "Hassan Mahmud Syed",
+      "Laurent Cleenewerck de Kiev"
+    ],
+    "citation_count": 9,
+    "doi": "10.31436/jif.v11i1.636",
+    "url": "https://doi.org/10.31436/jif.v11i1.636",
+    "venue": "Journal of Islamic Finance",
+    "bibtex_key": "katterbauer2022innovative",
+    "bibtex": "@article{katterbauer2022innovative,\n  author = {Klemens Katterbauer and Hassan Mahmud Syed and Laurent Cleenewerck de Kiev},\n  title = {{An Innovative AI Blockchain Framework for Islamic Microfinancing}},\n  journal = {Journal of Islamic Finance},\n  year = {2022},\n  doi = {10.31436/jif.v11i1.636},\n  url = {https://doi.org/10.31436/jif.v11i1.636}\n}"
+  },
+  {
+    "paper_id": "W4293379162",
+    "source_api": "openalex",
+    "title": "Do smallholder farmers belong to the same adopter category? An assessment of smallholder farmers innovation adopter categories in Ghana",
+    "abstract": "More often than not, good innovations introduced to farmers failed to be adopted or diffused among them, simply because the complexities and the variations in farmers' innovation adoption are not well explore. This study aims to analyse the innovation adopter categories that smallholder farmers belong to in Ghana and how their socioeconomic attributes influence their innovativeness. A survey was employed to gather information from smallholder farmers in Ghana. The data obtained from the survey were analysed using the SPSS version 22 and the Individual Innovativeness (II) scales. The hypotheses were tested using the Logistic regression model. The results indicated a large number (36.6%) of the smallholder farmers belong to the late majority of the innovation adopter category. Also, more than three-quarters of the farmers were classified as low innovators. Factors such as farmer education and gender were found to be insignificant to their innovativeness, while other prominent factors were significant to farmers' innovativeness. The study also made a novel revelation on Roger's innovation adopter categorisation values. The study concluded that smallholder farmers in the study area do not belong to a homogenous innovation adopter category. Also, educated farmers without income are less innovative. It was therefore recommended that stakeholders introducing new technologies to smallholder farmers should develop attractive marketing packages combined with videos and pictures to educate farmers on the new products, to speed up adoption.",
+    "year": 2022,
+    "authors": [
+      "Daniel Ayisi Nyarko",
+      "József Kozári",
+      "Krisztina Tóth"
+    ],
+    "citation_count": 69,
+    "doi": "10.1016/j.heliyon.2022.e10421",
+    "url": "https://doi.org/10.1016/j.heliyon.2022.e10421",
+    "venue": "Heliyon",
+    "bibtex_key": "nyarko2022smallholder",
+    "bibtex": "@article{nyarko2022smallholder,\n  author = {Daniel Ayisi Nyarko and József Kozári and Krisztina Tóth},\n  title = {{Do smallholder farmers belong to the same adopter category? An assessment of smallholder farmers innovation adopter categories in Ghana}},\n  journal = {Heliyon},\n  year = {2022},\n  doi = {10.1016/j.heliyon.2022.e10421},\n  url = {https://doi.org/10.1016/j.heliyon.2022.e10421}\n}"
+  },
+  {
+    "paper_id": "W2592025808",
+    "source_api": "openalex",
+    "title": "Smallholder farmers’ attitudes and determinants of adaptation to climate risks in East Africa",
+    "abstract": "Adapting to climate risks is central to the goal of increasing food security and enhancing resilience of farming systems in East Africa. We examined farmers’ attitudes and assessed determinants of adaptation using data from a random sample of 500 households in Borana, Ethiopia; Nyando, Kenya; Hoima, Uganda; and Lushoto, Tanzania. Adaptation was measured using a livelihood-based index that assigned weights to different individual strategies based on their marginal contributions to a household’s livelihood. Results showed that farmers’ attitudes across the four sites strongly favored introduction of new crops, changes in crop varieties, and changes in planting times. Farmers disfavored soil, land, and water management practices. At lower levels of adaptation (25% quantile), adaptation index correlated positively with membership to farmers’ groups, household size, sex of the household head, and number of months of food shortage. Farmer group membership enhanced adaptation at intermediate (50% quantile) level whereas access to credit increased adaptation at high (75% quantile) level. Food insecurity, however, correlated negatively with the likelihood to choose individual adaptation strategies suggesting that although households adapted to improve food security status of their households, hunger was a barrier to adaptation. Our findings suggest that providing climate information to inform timely planting, promoting crop diversification, and encouraging adoption of adapted varieties of crops might be successful to enhancing resilience of farming systems in the short-term. In the long-term, increased investment in reducing hunger, encouraging groups formation, and easing liquidity constraints will be required to promote adaptation through implementation of soil, water, and land management strategies.",
+    "year": 2017,
+    "authors": [
+      "Kelvin Mashisia Shikuku",
+      "Leigh Ann Winowiecki",
+      "Jennifer Twyman",
+      "Anton Eitzinger",
+      "Juan G. Perez",
+      "Caroline Mwongera",
+      "Peter Läderach"
+    ],
+    "citation_count": 270,
+    "doi": "10.1016/j.crm.2017.03.001",
+    "url": "https://doi.org/10.1016/j.crm.2017.03.001",
+    "venue": "Climate Risk Management",
+    "bibtex_key": "shikuku2017smallholder",
+    "bibtex": "@article{shikuku2017smallholder,\n  author = {Kelvin Mashisia Shikuku and Leigh Ann Winowiecki and Jennifer Twyman and Anton Eitzinger and Juan G. Perez and Caroline Mwongera and Peter Läderach},\n  title = {{Smallholder farmers’ attitudes and determinants of adaptation to climate risks in East Africa}},\n  journal = {Climate Risk Management},\n  year = {2017},\n  doi = {10.1016/j.crm.2017.03.001},\n  url = {https://doi.org/10.1016/j.crm.2017.03.001}\n}"
+  },
+  {
+    "paper_id": "W7220009524",
+    "source_api": "openalex",
+    "title": "Determinants of Financial Access for Smallholder Farmers in Thailand: Challenges, Credit Assessment Criteria, Credit Literacy, and Loan Access",
+    "abstract": "This study examines the factors that influence access to funding sources for small-scale farmers in Thailand, focusing on challenges in accessing financial resources (CAF), credit assessment criteria (CAC), credit knowledge (CL), and loan accessibility (LA). The objectives are: 1) to analyze the problems and obstacles farmers face when seeking financial support, 2) to assess the confirmatory components of the causal factors, and 3) to develop a structural equation model explaining how these factors relate to farmers’ access to funding sources. Data were collected through questionnaires from 442 small-scale farmers across 18 provinces, using stratified sampling. Structural equation modeling and confirmatory factor analysis were used to evaluate the relationships among the four latent variables.The findings indicate that the major barriers to accessing funding are the lack of collateral, limited credit knowledge, and insufficient financial documentation. More flexible credit criteria and improved credit knowledge can substantially increase loan accessibility, while difficulty in accessing loans may further restrict farmers’ credit knowledge. The study introduces a model that can support the development of more comprehensive and sustainable financial services and policies for small-scale farmers.",
+    "year": 2025,
+    "authors": [
+      "Nisanat MANGSIRI"
+    ],
+    "citation_count": 1,
+    "doi": null,
+    "url": "https://so03.tci-thaijo.org/index.php/sduhs/article/view/288887",
+    "venue": "Journal of Multidisciplinary in Social Sciences",
+    "bibtex_key": "mangsiri2025determinants",
+    "bibtex": "@article{mangsiri2025determinants,\n  author = {Nisanat MANGSIRI},\n  title = {{Determinants of Financial Access for Smallholder Farmers in Thailand: Challenges, Credit Assessment Criteria, Credit Literacy, and Loan Access}},\n  journal = {Journal of Multidisciplinary in Social Sciences},\n  year = {2025},\n  url = {https://so03.tci-thaijo.org/index.php/sduhs/article/view/288887}\n}"
+  },
+  {
+    "paper_id": "W7119219516",
+    "source_api": "openalex",
+    "title": "Unlocking yield potential through credit access: insights from smallholder tomato farmers in Nigeria",
+    "abstract": "Access to agricultural credit has long been recognized as a critical determinant of farm productivity, particularly for smallholder farmers in developing countries. In Nigeria, however, restricted access to formal credit remains a significant barrier to achieving improved agricultural performance. This study examines the effect of agricultural credit access on tomato yield among smallholder farmers, with particular attention to correcting for potential selection bias associated with credit participation. Primary data were collected using a multistage sampling technique across major tomato-producing areas in Southwestern Nigeria. Descriptive statistics and the Endogenous Treatment Regression (ETR) model were employed to analyze the data. The ETR approach accounts for non-random selection into credit access by first modeling credit participation using a Probit regression, followed by a second-stage linear regression estimating the effect on tomato yield. Key explanatory variables included demographic characteristics, market access, extension services, and cooperative membership. The first-stage Probit regression revealed that age, age squared, farming experience, distance to market, access to extension services, and cooperative membership significantly influenced farmers’ likelihood of accessing credit. In the second stage, the ESR estimates showed that gender, age, age squared, farming experience, number of young dependents, market access, extension services, cooperative membership, and credit access significantly affected tomato yield. The Average Treatment Effect (ATE) of credit access on yield was 8.229, while the Average Treatment Effect on the Treated (ATT) was 8.728—both statistically significant at the 1% level, indicating that credit access enhances tomato productivity. Importantly, the robustness checks using Propensity Score Matching (PSM) and Two-Stage Least Squares (2SLS) returned consistent and comparable estimates of treatment effects, reinforcing the internal validity of the ESR findings. This convergence across methods confirms that the positive impact of credit access on yield is not model-dependent but holds under alternative identification strategies. Access to agricultural credit significantly enhances tomato productivity among smallholder farmers in Nigeria. Strengthening institutional frameworks and expanding outreach for agricultural credit provision could serve as effective pathways to boost farm yields. Policymakers are encouraged to integrate credit facilitation into broader agricultural development strategies to support smallholder productivity. Not applicable.",
+    "year": 2026,
+    "authors": [
+      "Ayodeji Damilola Kehinde",
+      "Adebayo Akinboye Akinola",
+      "Abdul-Akeem Abiodun Tijani"
+    ],
+    "citation_count": 20,
+    "doi": "10.1186/s44399-025-00025-7",
+    "url": "https://doi.org/10.1186/s44399-025-00025-7",
+    "venue": "BMC Agriculture",
+    "bibtex_key": "kehinde2026unlocking",
+    "bibtex": "@article{kehinde2026unlocking,\n  author = {Ayodeji Damilola Kehinde and Adebayo Akinboye Akinola and Abdul-Akeem Abiodun Tijani},\n  title = {{Unlocking yield potential through credit access: insights from smallholder tomato farmers in Nigeria}},\n  journal = {BMC Agriculture},\n  year = {2026},\n  doi = {10.1186/s44399-025-00025-7},\n  url = {https://doi.org/10.1186/s44399-025-00025-7}\n}"
+  },
+  {
+    "paper_id": "W2997466371",
+    "source_api": "openalex",
+    "title": "Understanding adaptive capacity of smallholder African indigenous vegetable farmers to climate change in Kenya",
+    "abstract": "Understanding the adaptive capacity (AC) of farmers is crucial to planning effective adaptation. Action to promote farmers’ AC is required because climate change (CC) is resulting in unpredictable alterations in weather patterns. Based on the sustainable livelihoods framework (SLF), this study explored how access to natural, physical, financial, social and human capitals enhances the AC. Quantitative data from 269 African indigenous vegetable (AIV) farmers in three selected agro-climatic zones in Kenya were analysed. Four indicators in each capital were selected based on previous studies and judgments collected from an expert online ranking survey (n = 35). The Kruskal-Wallis H test and an independent sample t -test were used to test the independence of AC scores and access to the different resources. The findings showed that the majority of farmers (53%) had a moderate AC, while fewer (32%) and (15%) had low or high AC levels respectively. Disparities in adaptive capacity scores were recorded between respondents in terms of their age, marital status and location. Farmers had high access to social capital but low access to financial, natural and human capitals. Female farmers showed lower capacities in the areas of financial, human and natural resources, while their male counterparts had low access to some human and social capitals. Resilient interventions that target individuals with low adaptive capacities are required.",
+    "year": 2019,
+    "authors": [
+      "Winifred Chepkoech",
+      "Nancy Wangari Mungai",
+      "Silke Stöber",
+      "Hermann Lotze‐Campen"
+    ],
+    "citation_count": 130,
+    "doi": "10.1016/j.crm.2019.100204",
+    "url": "https://doi.org/10.1016/j.crm.2019.100204",
+    "venue": "Climate Risk Management",
+    "bibtex_key": "chepkoech2019understanding",
+    "bibtex": "@article{chepkoech2019understanding,\n  author = {Winifred Chepkoech and Nancy Wangari Mungai and Silke Stöber and Hermann Lotze‐Campen},\n  title = {{Understanding adaptive capacity of smallholder African indigenous vegetable farmers to climate change in Kenya}},\n  journal = {Climate Risk Management},\n  year = {2019},\n  doi = {10.1016/j.crm.2019.100204},\n  url = {https://doi.org/10.1016/j.crm.2019.100204}\n}"
+  },
+  {
+    "paper_id": "W2901412560",
+    "source_api": "openalex",
+    "title": "Effectiveness of Buyers’ Specific Investment on Improving Smallholder Farmers’ Performance: A Case of Cotton Smallholder Farmers in Simiyu Region of Tanzania",
+    "abstract": "This study examined the relationship between cotton buyers ' specific investment and cotton smallholder farmers ' performance. Literature review on Transaction Cost Theory led to formulation of the research model and hypothesis in order to test the proposed relationship between cotton buyers ' specific investment as well as cotton smallholder farmers ' performance. Data from a survey of one hundred thirty two (132) cotton smallholder farmers of Tanzania in Simiyu region were used. Ordinary Least Square method through SPSS was used to estimate results of the model and assumptions underlying regression analysis were observed. Empirical findings revealed that cotton buyers ' specific investment has a significant positive relationship with cotton smallholder famers ' performance. This re-enforces that cotton buyers should put more efforts on developing smallholder farmers of cotton in order to improve their performance. Such investment could be providing training and education, providing seeds, storage equipment and transportation facilities after harvesting.Keywords: Buyers, Smallholder farmers, Specific Investment andPerformance.",
+    "year": 2017,
+    "authors": [
+      "Patrick Christopher Singogo",
+      "Paga Tinali Gerald Zachary"
+    ],
+    "citation_count": 0,
+    "doi": null,
+    "url": "https://journals.udsm.ac.tz/index.php/orsea/article/view/855",
+    "venue": "ORSEA Journal",
+    "bibtex_key": "singogo2017effectiveness",
+    "bibtex": "@article{singogo2017effectiveness,\n  author = {Patrick Christopher Singogo and Paga Tinali Gerald Zachary},\n  title = {{Effectiveness of Buyers’ Specific Investment on Improving Smallholder Farmers’ Performance: A Case of Cotton Smallholder Farmers in Simiyu Region of Tanzania}},\n  journal = {ORSEA Journal},\n  year = {2017},\n  url = {https://journals.udsm.ac.tz/index.php/orsea/article/view/855}\n}"
+  },
+  {
+    "paper_id": "W4402469320",
+    "source_api": "openalex",
+    "title": "Climate change vulnerability and adaptive capacity of smallholder farmers: A financing gap perspective",
+    "abstract": "With climate change continuously threatening global food production , smallholder farmers are increasingly struggling to adapt to changing climatic conditions, decreasing productivity, and limited access to finance . To examine these challenges, this study used cross-sectional data collected through a multi-stage approach across three plantain-producing states in southwest Nigeria, with 100 farmers randomly selected in 5 local government areas per state to give a total of 300 farmers. A two-step Stochastic Frontier model is used to examine the relationship between climate adaptation strategies and plantain productivity while the Harold-Dorma growth equation and Multivariate Probit regression are used to assess the financing gap and its effect on adaptive capacity. Finally, the Foster Geer-Thorbecke (FGT) equation is used to measure the vulnerability of farmers to climate change. Findings show that as the financing gap of the farmers decreases, their ability to adopt climate adaptation strategies to enhance their productivity increases. However, 80% of the farmers are financially vulnerable to climate change, with 37% facing severe financial constraints. The vulnerability depth for the farmers is 56%, indicating that with $106.55 (56% of the vulnerability line of $190.26), many farmers' adaptive capacity could be enhanced to reduce their vulnerability below the vulnerability line. This study's approach provides a comprehensive approach for assessing smallholder farmers' ability to adopt adaptation strategies that increase productivity and enhance resilience. While other policy measures to enhance smallholder farmers' ability to address the challenges of climate change are important, it is crucial to prioritise actions that improve the financial status of smallholders.",
+    "year": 2024,
+    "authors": [
+      "Mathew Paul Ojo",
+      "Adeolu B. Ayanwale",
+      "Olatundun Janet Adelegan",
+      "O. Ojogho",
+      "Durojaiye Eluwande Festus Awoyelu",
+      "Joseph Famodimu"
+    ],
+    "citation_count": 46,
+    "doi": "10.1016/j.indic.2024.100476",
+    "url": "https://doi.org/10.1016/j.indic.2024.100476",
+    "venue": "Environmental and Sustainability Indicators",
+    "bibtex_key": "ojo2024climate",
+    "bibtex": "@article{ojo2024climate,\n  author = {Mathew Paul Ojo and Adeolu B. Ayanwale and Olatundun Janet Adelegan and O. Ojogho and Durojaiye Eluwande Festus Awoyelu and Joseph Famodimu},\n  title = {{Climate change vulnerability and adaptive capacity of smallholder farmers: A financing gap perspective}},\n  journal = {Environmental and Sustainability Indicators},\n  year = {2024},\n  doi = {10.1016/j.indic.2024.100476},\n  url = {https://doi.org/10.1016/j.indic.2024.100476}\n}"
+  },
+  {
+    "paper_id": "W7204770120",
+    "source_api": "openalex",
+    "title": "Mapping Barriers and Enablers to Institutional Lending for Smallholder Farmers: An Integrative Review and Research Agenda",
+    "abstract": "Millions of smallholder farmers in Asia and Sub‐Saharan Africa have been crowded out of institutional lending. While unclear property rights or illiquid collateral, isolation, the lack of tailored credit products, and agricultural endowment risks hinder their access to credit from formal channels, the extant literature is scant in mapping barriers and enablers to institutional lending for smallholders and presenting them in a unified framework by integrating theoretical perspectives into a conceptual synthesis. We bridge this gap by conducting an integrative review that combines a bibliometric analysis of 848 articles retrieved from the Scopus database, a systematic literature review of 83 articles, and 29 grey literature sources, utilizing an integrated Antecedents‐Decisions‐Outcomes (ADO) and Theory‐Context‐Characteristic‐Method (TCCM) framework. We identify supply‐side and demand‐side antecedents (barriers) that inform farmer borrowing decisions, lenders’ screening and credit appraisal, and the choice of intermediation channel, thereby shaping farmer credit availability and access, farm investment and agricultural yields, and social and environmental outcomes. The theoretical perspectives emerging from the TCCM framework are categorized into the structural, behavioural, and network layers that affect transaction‐cost attributes of institutional lending. We propose future research directions to address the conceptual and empirical gaps to deepen institutional lending to small‐scale farmers.",
+    "year": 2026,
+    "authors": [
+      "Jay Kumar Thakur",
+      "Kushankur Dey",
+      "Amit Tyagi"
+    ],
+    "citation_count": 4,
+    "doi": "10.1111/joes.70164",
+    "url": "https://doi.org/10.1111/joes.70164",
+    "venue": "Journal of Economic Surveys",
+    "bibtex_key": "thakur2026mapping",
+    "bibtex": "@article{thakur2026mapping,\n  author = {Jay Kumar Thakur and Kushankur Dey and Amit Tyagi},\n  title = {{Mapping Barriers and Enablers to Institutional Lending for Smallholder Farmers: An Integrative Review and Research Agenda}},\n  journal = {Journal of Economic Surveys},\n  year = {2026},\n  doi = {10.1111/joes.70164},\n  url = {https://doi.org/10.1111/joes.70164}\n}"
+  },
+  {
+    "paper_id": "W7216573156",
+    "source_api": "openalex",
+    "title": "Informal Debt and Agricultural Marketing Decisions of Smallholder Farmers",
+    "abstract": "The present study investigates the impact of informal debt dependency of farmers on marketing decisions of crops and explore the mechanisms through which this relationship takes place. It determines if informal debt impacts farmers' marketing decisions via creating repayment pressure in harvest period and through constraining farmers' market choices. The data was collected from 100 farmers of smallholders of Faisalabad and there were four constructs, namely, Informal Debt Dependence, Debt Repayment Pressure, Market Choice Restriction and Market Channel Choice Behavior. Hypotheses were tested using Partial Least Squares Structural Equation Modeling and bootstrapping, while controls related to socio-economic factors were used to test the robustness of results. It was found out that informal debt dependence has a significant impact on debt repayment pressure (β = 0.317, p < .001), which, in its turn, leads to increased restrictions on farmers' market choices (β = 0.395, p < .001). Market choice restriction was also found to be significantly influencing farmers' market channel decisions (β = 0.313, p = .002). At the same time, the direct effect of informal debt and repayment pressure on market channel choice proved to be insignificant. Thus, it can be concluded that informal credit does not directly control marketing decisions of farmers, but influences them through the time pressure of repayment.",
+    "year": 2026,
+    "authors": [
+      "Khadija Yasen",
+      "Muhammad Fahid Shabbir",
+      "Robina Rashid"
+    ],
+    "citation_count": 0,
+    "doi": "10.69671/socialprism.3.8.2026.272",
+    "url": "https://doi.org/10.69671/socialprism.3.8.2026.272",
+    "venue": "Social Prism",
+    "bibtex_key": "yasen2026informal",
+    "bibtex": "@article{yasen2026informal,\n  author = {Khadija Yasen and Muhammad Fahid Shabbir and Robina Rashid},\n  title = {{Informal Debt and Agricultural Marketing Decisions of Smallholder Farmers}},\n  journal = {Social Prism},\n  year = {2026},\n  doi = {10.69671/socialprism.3.8.2026.272},\n  url = {https://doi.org/10.69671/socialprism.3.8.2026.272}\n}"
+  },
+  {
+    "paper_id": "W4387190527",
+    "source_api": "openalex",
+    "title": "A scalable approach to improve CSA targeting practices among smallholder farmers",
+    "abstract": "With climate change, population growth, and land degradation exerting mounting pressures on agricultural systems in developing countries, climate-smart agriculture (CSA) strategies have been prioritized as a means to strengthen smallholder farmers' resilience. However, precise targeting methodologies remain a challenge. This study employs a comprehensive approach, integrating Socio-economic, and Biophysical (SEBP), and the Five Capitals Model analyses encompassing human, social, physical, natural, and financial capital. The study employs factor analysis for mixed data (FAMD), cluster analysis using partitioning around the medoids (PAM) and univariate and bivariate techniques to identify and classify distinct typologies of smallholder farming systems in Senegal's Tambacounda and Sedhiou regions in 2020. A probit regression model gauges CSA adoption probability, to better focus CSA efforts. Results underscore the pivotal role of SEBP factors in shaping distinct farmer typologies, enabling precise CSA targeting. Geographical distribution patterns of these typologies reveal non-random clustering, particularly in specific regions. Four farmer typologies emerge: Cluster 1 (Sedhiou, low-income, high climate challenges), Cluster 2 (Sedhiou and Tambacounda, low-to middle-income, moderate climatic challenges), Cluster 3 (Tambacounda, high income, favorable climate), and Cluster 4 (Tambacounda, low income, severe climate challenges). Technology mismatches emerge between farmers' SEBP profiles and capital assets, prompting the identification of relevant technologies for soil fertility restoration and increased output. These findings highlight the importance of implementing CSAs in accordance with specific requirements, such as enhancing soil fertility, yield, and nutritional quality. A contextual understanding of local agricultural dynamics is likewise necessary for optimizing intervention strategies, according to the study.",
+    "year": 2023,
+    "authors": [
+      "Cyrus Muriithi",
+      "Caroline Mwongera",
+      "Wuletawu Abera",
+      "Christine Kiria Chege",
+      "Issa Ouédraogo"
+    ],
+    "citation_count": 21,
+    "doi": "10.1016/j.heliyon.2023.e20526",
+    "url": "https://doi.org/10.1016/j.heliyon.2023.e20526",
+    "venue": "Heliyon",
+    "bibtex_key": "muriithi2023scalable",
+    "bibtex": "@article{muriithi2023scalable,\n  author = {Cyrus Muriithi and Caroline Mwongera and Wuletawu Abera and Christine Kiria Chege and Issa Ouédraogo},\n  title = {{A scalable approach to improve CSA targeting practices among smallholder farmers}},\n  journal = {Heliyon},\n  year = {2023},\n  doi = {10.1016/j.heliyon.2023.e20526},\n  url = {https://doi.org/10.1016/j.heliyon.2023.e20526}\n}"
+  },
+  {
+    "paper_id": "W625987345",
+    "source_api": "openalex",
+    "title": "Islamic Microfinance: A Missing Component in Islamic Banking",
+    "abstract": "Islamic MicrofinanceMicrofinance is an alternative for micro entrepreneurs, which are normally not eligible or bankable to receive loans from commercial banks.The basic principle of microfinance as succinctly expounded by Dr. Muhamad Yunus, the founder of Grameen Bank Bangladesh, and the recipient of the Nobel Peace Prize in 2006, that credit is a fundamental human right.The primary mission of microfinance is, therefore to help poor people in assisting themselves to become economically independent.Credit or loan is given for self employment and for financing additional income generating activities.The assumption of the Grameen model is that the expertise of the poor are under utilized.In addition, it is also believed that charity will not be effective in eradicating poverty as it will lead to dependency and lack of initiative among the poor.In the case of Grameen Bank of Bangladesh, women comprised of 95% of the borrowers, and they are more reliable than men in terms of repayments [Gibbons and Kassim 1990].In order to facilitate loan process for the poor, loan is given without collateral or guarantor, and normally is based on trust.Microfinance is an alternative for loan because the conventional banking system recognized the poor as not-credit worthy.Loan facility is provided based on the belief that \"people should not go to the bank but bank should go to the people\".In order to obtain the loan, the prospect borrower needs to join the recipient group of microfinance.The group members are given small loans, and the new loans will be given after the previous loans are repaid.",
+    "year": 2007,
+    "authors": [
+      "Abdul Rahim Abdul Rahman",
+      "Abdul Rahim"
+    ],
+    "citation_count": 209,
+    "doi": "10.14989/70892",
+    "url": "https://doi.org/10.14989/70892",
+    "venue": "Institutional Repositories DataBase (IRDB)",
+    "bibtex_key": "rahman2007islamic",
+    "bibtex": "@article{rahman2007islamic,\n  author = {Abdul Rahim Abdul Rahman and Abdul Rahim},\n  title = {{Islamic Microfinance: A Missing Component in Islamic Banking}},\n  journal = {Institutional Repositories DataBase (IRDB)},\n  year = {2007},\n  doi = {10.14989/70892},\n  url = {https://doi.org/10.14989/70892}\n}"
+  },
+  {
+    "paper_id": "W4405692406",
+    "source_api": "openalex",
+    "title": "REPUTATIONAL, CREDIT, OPERATIONAL RISK TO MURABAHAH MARGIN INCOME. QUALITY OF PROFIT: CAR, ROE",
+    "abstract": "The purpose of this study is to determine the effect of reputational risk, credit risk, and operational risk on murabahah margin income with profit quality as a moderation variable in Islamic commercial banks, CAR and ROE as a Control Variable. This research uses secondary data from financial records or annual reports of 15 Sharia Commercial Banks and 20 Sharia Business Units written in the Financial Services Authority for 2011 to 20121. Using the Structural Equation Model based on Partial Least Squares, the research hypothesis was tested. Research findings show that reputation risk hurts murabahah margin income, credit risk has a significant positive effect on budget income, and there is a positive influence on operational risk competence of cheap margin income, there is a strong influence on profit quality in influencing murabahah margin income from reputation risk, there is a strong influence of profit quality in influencing margin income Murabahah from credit risk, there is a strong influence of profit quality in influencing murabahah margin income from operational risk. Implications, for reference materials for Islamic commercial banks in determining policies and performance planning to be achieved that will find related risks. Orsinil, this study presents new empirical findings on murabahah margin income on reputational risk, credit risk, and operational risk of Islamic Commercial Banks in Indonesia",
+    "year": 2024,
+    "authors": [
+      "Toto Sugihyanto",
+      "Murtanto Murtanto"
+    ],
+    "citation_count": 3,
+    "doi": "10.47006/ijierm.v6i1.277",
+    "url": "https://doi.org/10.47006/ijierm.v6i1.277",
+    "venue": "International Journal of Islamic Education Research and Multiculturalism (IJIERM)",
+    "bibtex_key": "sugihyanto2024reputational",
+    "bibtex": "@article{sugihyanto2024reputational,\n  author = {Toto Sugihyanto and Murtanto Murtanto},\n  title = {{REPUTATIONAL, CREDIT, OPERATIONAL RISK TO MURABAHAH MARGIN INCOME. QUALITY OF PROFIT: CAR, ROE}},\n  journal = {International Journal of Islamic Education Research and Multiculturalism (IJIERM)},\n  year = {2024},\n  doi = {10.47006/ijierm.v6i1.277},\n  url = {https://doi.org/10.47006/ijierm.v6i1.277}\n}"
+  },
+  {
+    "paper_id": "W7216861573",
+    "source_api": "openalex",
+    "title": "Management Risks In Financing Murabahah At BMT PT. South Kalimantan Regional Development Bank",
+    "abstract": "There are several problems and risks that occur in financing at BMT PT. South Kalimantan Regional Development Bank. The risks that occur at BMT PT. The South Kalimantan Regional Development Bank has bad credit, which is a risk resulting from members' failure to pay financing installments. This risk arises because most members' income has decreased due to market stands being empty of customers. The focus of this research is on how to apply risk management in financing as well as the causes and solutions. The research method used is a qualitative approach and uses a case study strategy. Then the data collection was carried out by connecting questions from the data obtained with conclusions from interviews with several parties from BMT PT. South Kalimantan Regional Development Bank. Apart from the risks that occur in murabahah financing, the research results also explain the analysis practiced by BMT PT. South Kalimantan Regional Development Bank to minimize risks with the 5C principles which cannot be separated from Sharia principles. The efforts made by BMT PT. The South Kalimantan Regional Development Bank in facing the risk of problematic financing is by approaching, rescheduling, reconditioning, restructuring and creating a collection group.",
+    "year": 2024,
+    "authors": [
+      "Firdaus Firdaus"
+    ],
+    "citation_count": 2,
+    "doi": null,
+    "url": "https://ejournal.seaninstitute.or.id/index.php/Ekonomi/article/view/4128",
+    "venue": "Jurnal Ekonomi",
+    "bibtex_key": "firdaus2024management",
+    "bibtex": "@article{firdaus2024management,\n  author = {Firdaus Firdaus},\n  title = {{Management Risks In Financing Murabahah At BMT PT. South Kalimantan Regional Development Bank}},\n  journal = {Jurnal Ekonomi},\n  year = {2024},\n  url = {https://ejournal.seaninstitute.or.id/index.php/Ekonomi/article/view/4128}\n}"
+  },
+  {
+    "paper_id": "W1493986045",
+    "source_api": "openalex",
+    "title": "Islamic Microfinance in Indonesia",
+    "abstract": "Indonesia, the largest Muslim country, has a highly differentiated micro- and rural finance sector which has evolved over more than a century. Islamic finance has emerged in 1991, comprising Islamic commercial banks and banking units, rural banks, and financial cooperatives. In this study we deal with the emerging Islamic microfinance sector in Indonesia, particularly rural banks and financial cooperatives: how they have evolved, how they compare with conventional institutions, and what their prospects for growth are.",
+    "year": 2006,
+    "authors": [
+      "Hans Dieter Seibel",
+      "Wahyu Dwi Agung"
+    ],
+    "citation_count": 41,
+    "doi": null,
+    "url": "https://www.econstor.eu/bitstream/10419/23656/1/2006-2_INO_IslMF.pdf",
+    "venue": "RePEc: Research Papers in Economics",
+    "bibtex_key": "seibel2006islamic",
+    "bibtex": "@article{seibel2006islamic,\n  author = {Hans Dieter Seibel and Wahyu Dwi Agung},\n  title = {{Islamic Microfinance in Indonesia}},\n  journal = {RePEc: Research Papers in Economics},\n  year = {2006},\n  url = {https://www.econstor.eu/bitstream/10419/23656/1/2006-2_INO_IslMF.pdf}\n}"
+  },
+  {
+    "paper_id": "W3092283517",
+    "source_api": "openalex",
+    "title": "Literature Survey on Islamic Microfinance",
+    "abstract": "Islamic microfinance can be seen as an emerging industry in some Muslim countries like Indonesia, Malaysia, Pakistan, Bangladesh, and MENA regions. It acts as a movement to eradicate poverty in the society and to help improve the social standard of the poor people. The concept of Islamic microfinance is similar to those implemented in conventional microfinance except for it adheres to several points and concepts which in line with the Shariah rulings. As a growing industry, Islamic microfinance does facing several challenges such as limited outreach in the market, lack of expertise in the industry, governance and management problems, and many more. Hence, this paper will discuss further the issues and challenges faced by Islamic microfinance institutions in selected Muslim countries. Plus, some suggestions are given at the end of this paper to solve these issues.",
+    "year": 2020,
+    "authors": [
+      "Nik Nur Izzati Nik Muhammad Azmi",
+      "Mohamed Asmy Mohd Thas Thaker"
+    ],
+    "citation_count": 39,
+    "doi": "10.14421/grieb.2020.081-03",
+    "url": "https://doi.org/10.14421/grieb.2020.081-03",
+    "venue": "Global Review of Islamic Economics and Business",
+    "bibtex_key": "azmi2020literature",
+    "bibtex": "@article{azmi2020literature,\n  author = {Nik Nur Izzati Nik Muhammad Azmi and Mohamed Asmy Mohd Thas Thaker},\n  title = {{Literature Survey on Islamic Microfinance}},\n  journal = {Global Review of Islamic Economics and Business},\n  year = {2020},\n  doi = {10.14421/grieb.2020.081-03},\n  url = {https://doi.org/10.14421/grieb.2020.081-03}\n}"
+  },
+  {
+    "paper_id": "W7220633895",
+    "source_api": "openalex",
+    "title": "Islamic Banking and Microfinance Product Mechanism",
+    "abstract": "Islamic banking and microfinance provide financial services that align with Shariah principles, emphasizing ethical and socially responsible financial transactions. Islamic banking prohibits interest (riba) and speculative transactions (gharar), instead focusing on profit-sharing models, asset-backed financing, and risk-sharing structures. Key Islamic banking mechanisms include Murabaha (cost-plus financing), Mudarabah (profit-sharing), Musharakah (joint venture), and Ijara (leasing). These models enable banks to earn returns while adhering to ethical and risk-averse principles. Microfinance in Islamic finance aims to support financially excluded individuals, especially in underdeveloped regions, by offering small-scale, interest-free financing and Shariah-compliant services. Islamic microfinance products often employ Qard Hasan (benevolent loans) and partnerships like Mudarabah and Musharakah, enabling low-income clients to engage in small business activities, improve livelihoods, and achieve financial independence. Overall, Islamic banking and microfinance mechanisms are distinctively designed to promote economic growth and financial inclusion within ethical frameworks, creating a sustainable alternative to conventional banking systems for underserved communities.",
+    "year": 2024,
+    "authors": [
+      "Syed Abrar Hussain Shah",
+      "Altaf Hussain Langrial",
+      "Hafiz Muhammad Hasan Mahmood"
+    ],
+    "citation_count": 5,
+    "doi": null,
+    "url": "https://irjais.com/index.php/irjais/article/view/289",
+    "venue": "International Research Journal of Arabic and Islamic Studies",
+    "bibtex_key": "shah2024islamic",
+    "bibtex": "@article{shah2024islamic,\n  author = {Syed Abrar Hussain Shah and Altaf Hussain Langrial and Hafiz Muhammad Hasan Mahmood},\n  title = {{Islamic Banking and Microfinance Product Mechanism}},\n  journal = {International Research Journal of Arabic and Islamic Studies},\n  year = {2024},\n  url = {https://irjais.com/index.php/irjais/article/view/289}\n}"
+  },
+  {
+    "paper_id": "W2998453022",
+    "source_api": "openalex",
+    "title": "THE IMPLEMENTATION OF RESCHEDULING IN MURĀBAḤAH MICRO FINANCING AT BANK SYARIAH MANDIRI INDONESIA",
+    "abstract": "The Implementation of Rescheduling murābaḥah micro financing at Bank Syariah Mandiri Indonesia. This research is an analysis of the rescheduling of murābaḥah micro financing in Bank Syariah Mandiri Branch Dumai, Indonesia. There are many Shariah banks in Indonesia experiencing problems due to unpaid financing and can lower bank performance. Therefore, the bank is implementing the rescheduling of murābaḥah micro financing to avoid exceeding the level set by Bank Indonesia of 5%. This research was conducted to analyze in depth about the rescheduling of murābaḥah micro financing implemented by Bank Syariah Mandiri Branch Dumai, Indonesia. This research uses data collection method by observation, interview and library data which then analyzed by using inductive, deductive and comparative method. The result of this research is in the implementation of rescheduling the murābaḥah micro financing, there are three conditions, namely 1) not increasing the amount of remaining debt, 2) the costs in the rescheduling process are the actual costs, and 3) the additional payment time must be based on the agreement of both parties. From these conditions, the bank only does two, namely not increasing the amount of the remaining debt and adding payment time, while the bank is still wearing the customer with the rescheduling or penalty fees that make it difficult for the customer. Because of that, there are three suggestions from the researcher that is to provide a wide payment time, reschedule without the costs charged to the customer (penalty) except the actual costs such as administrative costs and conversion of murābaḥah financing contract into a qarḍ financing contract",
+    "year": 2019,
+    "authors": [
+      "Ahmad Maulidizen"
+    ],
+    "citation_count": 2,
+    "doi": "10.21274/an.2019.6.2.465-488",
+    "url": "https://doi.org/10.21274/an.2019.6.2.465-488",
+    "venue": "An-Nisbah Jurnal Ekonomi Syariah",
+    "bibtex_key": "maulidizen2019implementation",
+    "bibtex": "@article{maulidizen2019implementation,\n  author = {Ahmad Maulidizen},\n  title = {{THE IMPLEMENTATION OF RESCHEDULING IN MURĀBAḤAH MICRO FINANCING AT BANK SYARIAH MANDIRI INDONESIA}},\n  journal = {An-Nisbah Jurnal Ekonomi Syariah},\n  year = {2019},\n  doi = {10.21274/an.2019.6.2.465-488},\n  url = {https://doi.org/10.21274/an.2019.6.2.465-488}\n}"
+  },
+  {
+    "paper_id": "W4405663215",
+    "source_api": "openalex",
+    "title": "MANAGEMENT OF MURABAHAH FINANCING STRATEGY IN BMT NU SINGGAHAN TUBAN",
+    "abstract": "In every financial institution, the risk of problematic financing is an absolute must to face. Therefore, every financial institution must implement appropriate strategy and risk management in distributing financing to customers to minimize the risk of problematic financing in the future. The focus of this research is: 1). How is strategic management implemented at BMT NU Singgahan in channeling financing to minimize the occurrence of financing problems? This research uses a qualitative method with a descriptive approach and field research type. Data collection techniques use observation, interviews and documentation methods. The data analysis stages used were data reduction, data presentation, and conclusion drawing, as well as data validity using source triangulation techniques. T The conclusion in this research is 1) Project or Product Selection Determining the project or product that will be financed using murabahah financing. This selection must consider potential benefits, risks, and conformity with sharia principles. 2) Financing Structure: Determine the appropriate murabahah financing structure, including buying and selling price, profit margin, term, and payment schedule. It must comply with sharia principles, including the prohibition of riba (interest) and speculative elements. 3) Risk Management Identify and mitigate risks associated with murabahah financing. This includes credit risk, market risk, operational risk, etc. 4) Performance Monitoring Conduct regular monitoring of projects or products funded with murabahah financing. This includes monitoring finances, project progress and use of funds. 5) Sharia Compliance Ensure that all transactions and activities related to murabahah financing comply with sharia principles. This involves rigorous auditing and monitoring to ensure compliance. 6) Product Development: Striving to continue developing murabahah financing products that are in line with market needs and sharia principles. This involves product innovation and marketing strategies. 7) Regulatory Compliance Ensure that all murabahah financing activities comply with applicable regulations in the company or financial institution's operating area. 8) Liquidity Management Efficient liquidity management to ensure the availability of sufficient funds for planned murabahah financing. 9) Evaluation and Adjustment Carry out regular evaluations of the murabahah financing strategy and make adjustments if necessary based on the results of the evaluation.",
+    "year": 2023,
+    "authors": [
+      "Muhammad Syauqi",
+      "Irham Zaki",
+      "Imron Mawardi"
+    ],
+    "citation_count": 1,
+    "doi": "10.35896/jse.v5i2.593",
+    "url": "https://doi.org/10.35896/jse.v5i2.593",
+    "venue": "Journal of Sharia Economics",
+    "bibtex_key": "syauqi2023management",
+    "bibtex": "@article{syauqi2023management,\n  author = {Muhammad Syauqi and Irham Zaki and Imron Mawardi},\n  title = {{MANAGEMENT OF MURABAHAH FINANCING STRATEGY IN BMT NU SINGGAHAN TUBAN}},\n  journal = {Journal of Sharia Economics},\n  year = {2023},\n  doi = {10.35896/jse.v5i2.593},\n  url = {https://doi.org/10.35896/jse.v5i2.593}\n}"
+  },
+  {
+    "paper_id": "W7117886774",
+    "source_api": "openalex",
+    "title": "Accessibility of Murabahah Financing for Coastal Fishermen (Systemic Approach in the Perspective of Maqashid al-Sharia)",
+    "abstract": "East Lombok, a district in West Nusa Tenggara Province, has substantial marine and fisheries potential, particularly in the southern coastal areas of Jerowaru and Keruak, yet this potential remains underutilized due to limited access to financing mechanisms that match the socio-economic characteristics of fishing communities. Persistent poverty among small-scale fishermen is largely driven by difficulties in obtaining business capital from formal financial institutions because they do not possess the collateral required by conventional financing systems. This study aims to analyze an alternative microfinance model for fishermen based on Islamic law by employing qualitative field research that is conceptually grounded in Jasser Auda’s systems approach with its six epistemological dimensions: Cognitive, Purposefulness, Holism, Openness, Multidimensionality, and Dynamic. The analysis focuses on how a microfinance scheme structured through murabahah can address the technical constraints faced by fishermen and support the construction of legal provisions that realize jalb al-mashalih wa daf'u al-mafasid, thereby fostering stability, justice, and welfare in their lives. The findings underscore the potential of a systems-based Islamic microfinance model to better align financing schemes with the lived realities of coastal fishing communities, contributing to more equitable access to capital and to the broader objectives of social justice and economic well-being within the framework of Islamic law.",
+    "year": 2025,
+    "authors": [
+      "syarifa fadlun"
+    ],
+    "citation_count": 4,
+    "doi": "10.36088/palapa.v13i2.5804",
+    "url": "https://doi.org/10.36088/palapa.v13i2.5804",
+    "venue": "PALAPA",
+    "bibtex_key": "fadlun2025accessibility",
+    "bibtex": "@article{fadlun2025accessibility,\n  author = {syarifa fadlun},\n  title = {{Accessibility of Murabahah Financing for Coastal Fishermen (Systemic Approach in the Perspective of Maqashid al-Sharia)}},\n  journal = {PALAPA},\n  year = {2025},\n  doi = {10.36088/palapa.v13i2.5804},\n  url = {https://doi.org/10.36088/palapa.v13i2.5804}\n}"
+  },
+  {
+    "paper_id": "W4406542960",
+    "source_api": "openalex",
+    "title": "ISLAMIC ECONOMIC LAW ON MUSYARAKAH AND MURABAHAH: IMPACTS ON ISLAMIC BANKING GROWTH",
+    "abstract": "This research uses a qualitative approach with a literature study method to explore the performance of Islamic banking. This method allows researchers to understand the natural context of the phenomenon under study through data collection from various relevant literature, such as official reports from Bank Indonesia, the Financial Services Authority, and Islamic economic literature. This qualitative analysis aims to describe the condition and performance of Islamic banking in detail and in depth. The results show that Islamic banking has experienced significant growth in several indicators, such as asset growth and financing, compared to conventional banking. However, financing is still dominated by the consumptive sector, with MSME financing remaining low. The study also highlights the differences between murabaha and musyarakah contracts, as well as Islamic banking faces challenges such as limited product offerings and financial literacy issues. The key differences between Murabahah, a cost-plus sale contract, and Musyarakah, a partnership contract based on profit and loss sharing, lie in the way risks and profits are distributed.",
+    "year": 2024,
+    "authors": [
+      "Adinda Dian Pramita",
+      "Khusnul Fikriyah",
+      "Sri Abidah Suryaningsih"
+    ],
+    "citation_count": 5,
+    "doi": "10.20414/ijhi.v23i2.906",
+    "url": "https://doi.org/10.20414/ijhi.v23i2.906",
+    "venue": "istinbath",
+    "bibtex_key": "pramita2024islamic",
+    "bibtex": "@article{pramita2024islamic,\n  author = {Adinda Dian Pramita and Khusnul Fikriyah and Sri Abidah Suryaningsih},\n  title = {{ISLAMIC ECONOMIC LAW ON MUSYARAKAH AND MURABAHAH: IMPACTS ON ISLAMIC BANKING GROWTH}},\n  journal = {istinbath},\n  year = {2024},\n  doi = {10.20414/ijhi.v23i2.906},\n  url = {https://doi.org/10.20414/ijhi.v23i2.906}\n}"
+  }
+]

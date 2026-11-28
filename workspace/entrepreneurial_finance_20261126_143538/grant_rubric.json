@@ -1,0 +1,128 @@
+{
+  "grant_title": "Geran Penyelidikan Eksploratori dan Transformatif (GET)",
+  "funding_agency": "Bahagian Kecemerlangan Penyelidikan IPT (BKPI), Jabatan Pendidikan Tinggi (JPT), Kementerian Pendidikan Tinggi (KPT)",
+  "program_or_call_id": "GET",
+  "source_language": "Bahasa Melayu (guidelines and official forms; proposal submissions follow JPT system standard)",
+  "deadline": null,
+  "budget_ceiling": "RM250,000.00",
+  "project_duration": "2 or 3 years (24 or 36 months)",
+  "eligibility_criteria": [
+    "Open to active academic staff (Malaysian and non-Malaysian) with permanent or contract status holding the rank of Lecturer, Senior Lecturer, Associate Professor, or Professor at eligible Public Universities (UA) and Private Higher Education Institutions (IPTS) listed in Lampiran A.",
+    "Must have at least 2 years of remaining service at their institution from the application closing date.",
+    "Must appoint at least 1 Malaysian co-researcher on permanent appointment from the same institution and same field of expertise as the designated next appointed leader.",
+    "Total co-researchers (academic staff and collaborators) must not exceed 5 members per project.",
+    "Applicants at the level of Lecturer, Senior Lecturer, or Associate Professor must appoint an experienced mentor (holding Special Grade C / Gred Khas C or equivalent and above) from the same or another university in the same discipline.",
+    "Previous JPT grant holders can apply only if past projects and KPIs are fully completed and verified by the university RMC.",
+    "Applicants currently on, or planning to take, study leave, sabbatical, unpaid leave, industrial attachment, postdoctoral attachment, secondment, academic attachment, or fellowship for 6 months or more during application, or planning institutional transfer, or under suspension, are ineligible as Project Leader.",
+    "Applicants must be free from disciplinary action, bankruptcy, excessive indebtedness, and criminal records.",
+    "Mandatory collaboration with local industry or relevant local agencies, with clear documented roles/contributions (e.g., Letter of Intent / relevant agreement).",
+    "Mandatory inclusion of patent search proof (bukti carian paten) at submission.",
+    "Mandatory clear risk assessment and risk management plan (pengurusan risiko).",
+    "All research and talent development must be conducted domestically within Malaysia.",
+    "Maximum of 1 application per applicant per call phase.",
+    "A researcher is restricted to leading a maximum of 3 projects across their entire academic service across GET and equivalent schemes (FRGS)."
+  ],
+  "allowable_budget_items": [
+    "Vot 11000: Graduate Research Assistant (GRA) allowance for full-time research mode only (PhD cap RM3,000/month; Master cap RM2,500/month; no EPF/SOCSO deductions). Malaysian Research Assistant (RA) salary according to qualifications including EPF and SOCSO.",
+    "Vot 21000: Domestic travel, transportation, and living subsistence directly tied to data collection, and travel to attend conferences; total travel expenses capped at 20% of the total project budget.",
+    "Vot 24000: Rental of equipment, transportation, and direct research items (itemized justification and quotation required).",
+    "Vot 27000: Direct research supplies and materials (itemized justification required).",
+    "Vot 28000: Minor maintenance, repair, and minor modification of buildings, laboratories, or research equipment directly tied to the project; maintenance of existing registered IPT asset equipment used in the study methodology.",
+    "Vot 29000: Professional services, conference registration fees, software subscriptions, printing, hospitality, honorarium/token of appreciation (for research subjects/survey respondents, enumerators, and external expert validators), enumerator fees, data processing, and article publication costs (APC, proofreading, editing, translation). Special short-term training/course expenses (maximum once per project, 2 weeks to 3 months, online only if overseas) capped at 5% of total project budget.",
+    "Vot 35000: Special research equipment, accessories enhancing existing equipment, and software (quotation required, online vendor quotes from Shopee/Lazada strictly prohibited); capped at 30% of total project budget."
+  ],
+  "non_allowable_budget_items": [
+    "Purchases not directly related to research activities.",
+    "ICT and communication equipment (mobile phones, laptops, printers, cartridges, etc.) unless specifically requested with strong justification and approved by JPT evaluation panels.",
+    "Data storage equipment (external hard drives, flash drives, cloud storage, etc.) unless approved by panels.",
+    "General reference materials unless approved by panels.",
+    "Utility bills, telecommunications, and internet service payments unless approved by panels.",
+    "Professional body/learned society membership fees.",
+    "Office furniture and equipment (desks, chairs, etc.).",
+    "Internal institutional space or facility rental at the host university.",
+    "Organizing conferences, symposiums, innovation exhibitions, or competitions.",
+    "Administrative and management overhead charges.",
+    "Allowances or honorariums paid to the Project Leader, project co-researchers, or collaborators under Vot 29000.",
+    "Asset purchases within the final 6 months prior to the project end date.",
+    "EPF and SOCSO deductions from GRA allowances."
+  ],
+  "thematic_priorities": [
+    "7 Core Research Disciplines (Lampiran B): Technology & Engineering; ICT; Clinical & Health Sciences; Pure & Applied Sciences; Arts & Applied Arts; Social Sciences; Environment & Heritage.",
+    "13th Malaysia Plan (RMK-13) Mega Trends: Changes in Economic Bloc Structures; Future Tech and Digital Changes; Demographic Shifts and Quality of Life; Planetary Health Crisis; plus Education, National Security, and Heritage & Local Knowledge.",
+    "RMK-13 BITARA Areas (Lampiran C): High-Value E&E; Aerospace; Chemicals; Machinery & Equipment; Digital & ICT; Pharmaceuticals; Medical Devices; Palm Oil-based Products; Rubber-based Products.",
+    "8 National Research Clusters (Lampiran D): Food Safety & Security; Basic Infrastructure; Climate Change & Environment; Health; Education & Knowledgeable Civil Society; National Security; Social & Economic Wellbeing; Frontier Technologies & Advanced Manufacturing.",
+    "17 Big Bolds of Ekonomi MADANI (Lampiran E): Governance & Institutional Framework; Corruption Legislation; Fiscal Sustainability & Financial System; Energy Transition HGHV; Targeted Subsidies; Civil Society Enculturation; Social Protection Reform; Housing for Rakyat; Healthcare Strengthening; National Security & Defence; Digital & Tech HGHV; High-value E&E HGHV; Agro & Agriculture HGHV; Rare Earths HGHV; MSME & Social Enterprise Empowerment; Public Transport Streamlining; Future-ready Talent.",
+    "10-10 MySTIE Socioeconomic Drivers (Lampiran F): Energy; Business & Financial Services; Culture, Arts & Tourism; Medical & Healthcare; Smart Tech & Systems; Smart Cities & Transport; Water & Food; Agriculture & Forestry; Education; Environment & Biodiversity.",
+    "Alignment with 18 Sustainable Development Goals (Lampiran G) and Higher Education Plan (RPTM 2026-2035).",
+    "Identification and alignment with relevant Federal Ministry / Agency (Lampiran H)."
+  ],
+  "mandatory_sections": [
+    "Research Title and Classification (Exploratory TRL 1-2 vs. Transformative TRL 2-3)",
+    "Project Team Details (including Malaysian permanent Next Appointed Leader and designated Mentor)",
+    "Executive Summary and Strategic National Alignment (RMK-13, MADANI, MySTIE, SDG, Target Ministry)",
+    "Problem Statement, Research Questions ('what/how/why' for exploratory, 'how to transform/measure impact' for transformative), and Theoretical Framework",
+    "Research Objectives and Methodology",
+    "Proof of Industry/Agency Collaboration (Letter of Intent / Letter of Support / relevant official documentation)",
+    "Proof of Patent Search (Borang Hasil Carian Paten)",
+    "Comprehensive Risk Assessment and Risk Management Plan (Pengurusan Risiko)",
+    "Itemized Budget with Justifications across Vot 11000, 21000, 24000, 27000, 28000, 29000, and 35000",
+    "Project Milestones, Deliverables, and Return of Value (ROV) Plan",
+    "Ethics Committee Approvals (Human, Animal, Biosafety, or Regulatory) if applicable (mandatory by first progress report)"
+  ],
+  "expected_outputs_kpis": [
+    "Intellectual Property (IP): Minimum 1 IP filing mandatory per project, with patent / utility innovation as priority (Hak cipta / copyright, industrial design, etc. also recognized). Co-owned by Government of Malaysia and Host Institution.",
+    "Publications: Publication in indexed journals (Scopus/WoS/MyCITE); strict acknowledgment of KPT, GET scheme name, and JPT grant project code; co-authorship with industry encouraged; predatory publishers strictly barred.",
+    "Human Capital / Talent: Priority on training Malaysian full-time research postgraduate students (PhD or Master's via GRA appointment); talent development must take place within Malaysia.",
+    "New Knowledge / Policy Impact: Generation of new theories, models, processes, or technologies presented at recognized conferences or documented in technical reports / white papers / guidelines submitted to target ministries or government agencies.",
+    "Return of Value (ROV): Demonstrable societal, economic, and organizational return aligned with targeted beneficiary groups (industry, community, government).",
+    "Final Project Submissions: Project Final Report within 6 months of completion, accompanied by an infographic/poster (Malay & English) and a mandatory 3-minute high-definition impact video (with English voiceover and Malay subtitles) as detailed in Lampiran I."
+  ],
+  "formatting_and_submission_rules": [
+    "Host institution must be registered and up to date in the Malaysia Research Assessment Instrument (Sistem eMyRA).",
+    "Application submitted digitally through the designated research management system.",
+    "Mandatory internal review and endorsement: Each proposal must be assessed by at least 2 internal IPT reviewers (Associate Professor or Professor rank), with an assigned 3rd reviewer in case of discrepancies, before JKPU and RMC endorsement to JPT.",
+    "Financial close occurs 6 months after the official project end date; no research activities allowed in this closure window (only publication APC and IP filing fees permitted).",
+    "Strict compliance with Malaysia Code of Responsible Conduct in Research (MCRCR)."
+  ],
+  "evaluation_criteria": [
+    {
+      "name": "Exploratory or Transformative Alignment & Novelty",
+      "weight": null,
+      "description": "Proposal must distinctly meet either Exploratory criteria (generating new ideas, theories, concepts, models, or basic understanding at TRL 1-2) or Transformative criteria (creating radical improvements to existing policies, SOPs, processes, systems, or proof-of-concept solutions at TRL 2-3)."
+    },
+    {
+      "name": "Strategic Alignment & National Agenda",
+      "weight": null,
+      "description": "Potential of the research to contribute directly to national strategic priorities, including RMK-13 Mega Trends and BITARA areas, Ekonomi MADANI Big Bolds, MySTIE socioeconomic drivers, SDGs, and specific ministry mandates."
+    },
+    {
+      "name": "Methodological Rigour & Scientific Merit",
+      "weight": null,
+      "description": "Clarity of research questions and hypotheses, robustness of research methodology, technical feasibility, and clarity of research objectives."
+    },
+    {
+      "name": "Implementation Feasibility, Collaboration & Governance",
+      "weight": null,
+      "description": "Adequacy of team composition (designated Malaysian next leader, qualified mentor), quality and evidence of external industry/agency partnership (Letter of Intent), validity of patent search verification, and robustness of the risk assessment plan."
+    },
+    {
+      "name": "Deliverables, Expected Outputs & Return of Value (ROV)",
+      "weight": null,
+      "description": "Feasibility and ambition of targeted outcomes: mandatory IP filing (priority patent), indexed publications, Malaysian postgraduate talent development (PhD/MSc), policy white papers/guidelines, and demonstrable socio-economic impact on target beneficiaries."
+    }
+  ],
+  "key_keywords": [
+    "Geran Penyelidikan Eksploratori dan Transformatif (GET)",
+    "Ekonomi MADANI",
+    "RMK-13 Mega Trends",
+    "MySTIE",
+    "Return of Value (ROV)",
+    "Proof of Concept (TRL 2-3)",
+    "Paten / Harta Intelek",
+    "Bakat Pascasiswazah",
+    "Kementerian Pembangunan Usahawan dan Koperasi (KUSKOP)",
+    "Kementerian Kewangan (MOF)",
+    "Perkhidmatan Perniagaan dan Kewangan"
+  ],
+  "summary": "The Exploratory and Transformative Research Grant (GET), administered by the Department of Higher Education (JPT), Ministry of Higher Education Malaysia (KPT), funds foundational and radical-shift research up to RM250,000 over 2 to 3 years. It categorizes projects into Exploratory (TRL 1-2: discovering new knowledge, fundamental theories, and conceptual frameworks) and Transformative (TRL 2-3: radical restructuring of existing policies, processes, or systems to deliver measurable societal/economic impact). The scheme mandates active mentoring for non-full professors, a Malaysian permanent co-investigator designated as next leader, verified local industry/agency collaboration, preliminary patent search clearance, domestic talent training (PhD/Master's), mandatory IP filing, and structured ROV reporting."
+}

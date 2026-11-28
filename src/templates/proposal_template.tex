@@ -1,0 +1,47 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{setspace}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\onehalfspacing
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+
+\title{\textbf{%%PROPOSAL_TITLE%%}}
+\author{%%FUNDING_AGENCY%% \\ \small Scheme: %%GRANT_SCHEME%%}
+\date{Duration: %%PROJECT_DURATION%% \quad|\quad Budget Ceiling: %%BUDGET_CEILING%%}
+
+\begin{document}
+
+\maketitle
+
+\begin{center}
+\begin{tabular}{p{0.28\textwidth}p{0.64\textwidth}}
+\toprule
+\textbf{Grant Scheme} & %%GRANT_SCHEME%% \\
+\textbf{Funding Agency} & %%FUNDING_AGENCY%% \\
+\textbf{Target Priority / Theme} & %%TARGET_THEME%% \\
+\textbf{Project Duration} & %%PROJECT_DURATION%% \\
+\textbf{Budget Ceiling} & %%BUDGET_CEILING%% \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\vspace{1em}
+
+%%PROPOSAL_BODY%%
+
+%%BIBLIOGRAPHY_BLOCK%%
+
+\end{document}

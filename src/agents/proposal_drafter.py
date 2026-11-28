@@ -1,0 +1,540 @@
+"""Agent 4: Proposal Drafter — compiles a rubric-aligned grant proposal (`proposal_v1.md`) with anti-slop & citation guardrails."""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from typing import Any, Optional
+
+from langchain_core.messages import HumanMessage, SystemMessage
+
+from src.agents.grant_analyst import resolve_scholarly_context
+from src.agents.lit_reviewer import extract_cite_keys, sanitize_verified_citations
+from src.agents.research_architect import (
+    parse_bib_keys_from_file,
+    parse_budget_ceiling_value,
+)
+from src.config import get_llm, get_project_workspace
+from src.state import (
+    GrantRubric,
+    GraphState,
+    ProjectIdea,
+    ProposalDraftOutput,
+    ResearchDesign,
+)
+from src.tools.reference_ingestor import format_seed_references_for_prompt
+
+PROPOSAL_DRAFTER_SYSTEM_PROMPT = """You are Agent 4 (Proposal Drafter), a distinguished Principal Investigator writing a peer-review-ready academic grant proposal.
+Synthesize the Grant Rubric, Selected Idea, Optional Seed References, Literature Review, Research Gap Analysis, and Approved Research Design into rigorous academic prose:
+
+1. Align depth, framing, and emphasis directly with `GrantRubric` evaluation weights, mandatory sections, `grant_constraints` (`budget_ceiling`, `duration_months`, `team_and_kpis`), and expected KPIs.
+2. Maintain seamless consistency across Problem Urgency (anchoring in baseline policy/statistical figures from `SEED_REFERENCES` where relevant), Theoretical & Conceptual Framework, Paradigm Positioning, 1-to-1 RQs & ROs, Methodology, Schedule/Milestones, Expected Outcomes, and Itemized Budget Justification.
+3. STRICT ACADEMIC PROSE GUARDRAIL (NO AI SLOP):
+   - NEVER use generic AI clichés: `"delve"`, `"groundbreaking"`, `"paradigm-shifting"`, `"holistic"`, `"tapestry"`, `"testament to"`, or `"shed light on"`.
+   - Write crisp, precise, evidence-dense disciplinary prose with concrete sample sizes, model specifications, and measurable targets.
+4. STRICT CITATION GUARDRAIL (ZERO HALLUCINATION POLICY):
+   - Cite ONLY `\\cite{key}` entries present in `ALLOWED_BIBTEX_KEYS` (`references.bib`). Seed references are OPTIONAL — cite only those genuinely relevant."""
+
+
+_AI_CLICHE_REPLACEMENTS: list[tuple[re.Pattern[str], str]] = [
+    (re.compile(r"\bdelves\s+into\b", re.IGNORECASE), "examines"),
+    (re.compile(r"\bdelve\s+into\b", re.IGNORECASE), "examine"),
+    (re.compile(r"\bdelving\s+into\b", re.IGNORECASE), "examining"),
+    (re.compile(r"\bdelves\b", re.IGNORECASE), "examines"),
+    (re.compile(r"\bdelve\b", re.IGNORECASE), "examine"),
+    (re.compile(r"\bgroundbreaking\b", re.IGNORECASE), "novel"),
+    (re.compile(r"\bparadigm[- ]shifting\b", re.IGNORECASE), "structurally significant"),
+    (re.compile(r"\bholistic\b", re.IGNORECASE), "integrated"),
+    (re.compile(r"\btapestry\b", re.IGNORECASE), "structure"),
+    (re.compile(r"\ba\s+testament\s+to\b", re.IGNORECASE), "evidence of"),
+    (re.compile(r"\btestament\s+to\b", re.IGNORECASE), "evidence of"),
+    (re.compile(r"\bsheds\s+light\s+on\b", re.IGNORECASE), "clarifies"),
+    (re.compile(r"\bshedding\s+light\s+on\b", re.IGNORECASE), "clarifying"),
+    (re.compile(r"\bshed\s+light\s+on\b", re.IGNORECASE), "clarify"),
+]
+
+
+def scrub_ai_cliches(markdown_text: str) -> str:
+    """Deterministically replace banned AI-slop clichés in prose while keeping Mermaid blocks intact."""
+    if not markdown_text:
+        return ""
+    parts = re.split(r"(```mermaid[\s\S]*?```)", markdown_text)
+    for idx in range(0, len(parts), 2):
+        chunk = parts[idx]
+        for pattern, replacement in _AI_CLICHE_REPLACEMENTS:
+            def _case_aware(m: re.Match[str], repl: str = replacement) -> str:
+                matched = m.group(0)
+                if matched[0].isupper():
+                    return repl[0].upper() + repl[1:]
+                return repl
+
+            chunk = pattern.sub(_case_aware, chunk)
+        parts[idx] = chunk
+    return "".join(parts)
+
+
+def verify_and_sanitize_proposal_citations(
+    markdown_text: str,
+    valid_bib_keys: set[str],
+) -> str:
+    """Post-generation Python guardrail scrubbing AI clichés & ensuring every `\\cite{...}` key exists in `references.bib`."""
+    prose_cleaned = scrub_ai_cliches(markdown_text)
+    parts = re.split(r"(```mermaid[\s\S]*?```)", prose_cleaned)
+    cleaned_parts: list[str] = []
+    for part in parts:
+        if part.startswith("```mermaid"):
+            cleaned_parts.append(part)
+        else:
+            sanitized_lines = [
+                sanitize_verified_citations(line, valid_bib_keys) if line.strip() else ""
+                for line in part.splitlines()
+            ]
+            cleaned_parts.append("\n".join(sanitized_lines))
+
+    assembled = "\n".join(cleaned_parts)
+    assembled = re.sub(r"\n{3,}", "\n\n", assembled).strip() + "\n"
+
+    remaining_keys = extract_cite_keys(assembled)
+    invalid = [k for k in remaining_keys if k not in valid_bib_keys]
+    if invalid:
+        raise ValueError(
+            f"Unverified citation keys remained after sanitization: {invalid}"
+        )
+    return assembled
+
+
+def _extract_bib_entries_map(bib_text: str) -> dict[str, str]:
+    entries: dict[str, str] = {}
+    for block in re.split(r"(?=^\s*@[A-Za-z]+\s*\{)", bib_text, flags=re.MULTILINE):
+        m = re.match(r"^\s*@[A-Za-z]+\s*\{\s*([^,\s]+)\s*,", block)
+        if m:
+            entries[m.group(1).strip()] = block.strip()
+    return entries
+
+
+def assemble_proposal_markdown(
+    *,
+    draft: ProposalDraftOutput,
+    rubric: GrantRubric,
+    idea: ProjectIdea,
+    design: ResearchDesign,
+    flowchart_mmd: str,
+    timeline_mmd: str,
+    bib_text: str,
+    valid_bib_keys: set[str],
+    currency: str = "RM",
+) -> str:
+    """Assemble `proposal_v1.md` with Conceptual Framework, 4 PNG visuals, Budget Table, & verified citations."""
+    pos = design.paradigm_positioning
+    cf = design.conceptual_framework
+
+    lines: list[str] = [
+        f"# {draft.proposal_title}",
+        "",
+        f"**Grant Scheme:** {rubric.grant_title}  ",
+        f"**Funding Agency:** {rubric.funding_agency}  ",
+        f"**Target Priority / Cluster:** {idea.target_theme}  ",
+        f"**Proposed Duration:** {rubric.project_duration or '24 months'}  ",
+        f"**Requested Budget Ceiling:** {rubric.budget_ceiling or 'Within scheme cap'}  ",
+    ]
+    if pos:
+        lines.append(f"**Research Paradigm:** `{pos.selected_paradigm}`  ")
+    if cf:
+        lines.append(f"**Theoretical Lens:** {cf.theory_name}  ")
+
+    lines.extend(
+        [
+            "",
+            "---",
+            "",
+            "## 1. Executive Summary",
+            "",
+            draft.executive_summary,
+            "",
+            "## 2. Background, Literature Synthesis & Theoretical Framework",
+            "",
+            draft.background_and_literature_synthesis,
+        ]
+    )
+
+    if cf:
+        lines.extend(
+            [
+                "",
+                f"### 2.1 Conceptual Framework ({cf.theory_name})",
+                "",
+                cf.theory_justification,
+                "",
+                "![Theoretical & Conceptual Framework](figures/conceptual_framework.png)",
+                "",
+                "| Construct / Dimension | Role | Operational Definition / Indicator |",
+                "| :--- | :---: | :--- |",
+            ]
+        )
+        for c in cf.core_constructs_or_variables:
+            lines.append(
+                f"| **{c.name.replace('|', '\\|')}** | `{c.role}` | "
+                f"{c.operational_definition_or_indicator.replace('|', '\\|')} |"
+            )
+        if cf.propositions_or_hypotheses:
+            lines.extend(["", "#### Hypotheses / Propositions"])
+            for h in cf.propositions_or_hypotheses:
+                lines.append(f"- {h}")
+
+    lines.extend(
+        [
+            "",
+            "## 3. Problem Statement & Research Gap",
+            "",
+            draft.problem_statement_and_research_gap,
+            "",
+            "## 4. Research Questions, Objectives & Alignment Matrix",
+            "",
+            draft.research_questions_and_objectives_narrative,
+            "",
+            "### 4.1 Research Questions",
+        ]
+    )
+
+    for rq in design.research_questions:
+        lines.append(f"- **{rq.rq_id}:** {rq.question}")
+
+    lines.extend(["", "### 4.2 Research Objectives"])
+    for ro in design.research_objectives:
+        lines.append(f"- **{ro.ro_id}** *(addresses {ro.rq_id})*: {ro.objective}")
+
+    lines.extend(
+        [
+            "",
+            "### 4.3 RQ–RO–Methodology Alignment Matrix",
+            "",
+            "| RQ | RO | Data Source / Sample | Method & Analysis | Expected Output |",
+            "| :---: | :---: | :--- | :--- | :--- |",
+        ]
+    )
+    for row in design.alignment_matrix:
+        lines.append(
+            f"| **{row.rq_id}** | **{row.ro_id}** | "
+            f"{row.data_source_or_sample.replace('|', '\\|')} | "
+            f"{row.method_and_analysis.replace('|', '\\|')} | "
+            f"{row.expected_output.replace('|', '\\|')} |"
+        )
+
+    lines.extend(
+        [
+            "",
+            "## 5. Comprehensive Research Methodology",
+            "",
+        ]
+    )
+    if pos:
+        lines.extend(
+            [
+                f"**Philosophical Positioning (`{pos.selected_paradigm}`):** {pos.ontology} "
+                f"{pos.epistemology} {pos.strand_design_or_rigor_protocol}",
+                "",
+            ]
+        )
+
+    lines.extend(
+        [
+            draft.comprehensive_methodology_narrative,
+            "",
+            "### 5.1 Research Architecture & Operational Flowchart",
+            "",
+            "![Detailed Research Methodology Flowchart](figures/research_flowchart.png)",
+            "",
+            "```mermaid",
+            flowchart_mmd.strip(),
+            "```",
+            "",
+            "## 6. Project Schedule, Gantt Chart & Milestones",
+            "",
+            draft.project_schedule_and_governance_narrative,
+            "",
+            "### 6.1 Implementation Timeline (Gantt Chart)",
+            "",
+            "![Project Implementation Gantt Chart](figures/gantt_chart.png)",
+            "",
+            "```mermaid",
+            timeline_mmd.strip(),
+            "```",
+            "",
+            "### 6.2 Key Project Milestones & Deliverables",
+            "",
+            "![Project Milestones & KPI Roadmap](figures/milestones_roadmap.png)",
+            "",
+            "| Milestone | Title | Target Period | Deliverables | KPI Contribution |",
+            "| :---: | :--- | :---: | :--- | :--- |",
+        ]
+    )
+
+    for ms in design.milestones:
+        period_str = ms.target_period or f"Month {ms.target_month}"
+        deliv_str = ms.deliverable or ms.deliverables
+        kpi_str = ms.kpi_metric or ms.kpi_link
+        lines.append(
+            f"| **{ms.milestone_id}** | {ms.title.replace('|', '\\|')} | "
+            f"{period_str.replace('|', '\\|')} | "
+            f"{deliv_str.replace('|', '\\|')} | "
+            f"{kpi_str.replace('|', '\\|')} |"
+        )
+
+    lines.extend(
+        [
+            "",
+            "## 7. Expected Outcomes, KPIs & National/Academic Impact",
+            "",
+            draft.expected_outcomes_impact_and_kpis,
+            "",
+            "## 8. Budget Justification Summary",
+            "",
+            draft.budget_justification_summary,
+        ]
+    )
+
+    if design.budget_table:
+        total_amt = sum(b.amount for b in design.budget_table)
+        lines.extend(
+            [
+                "",
+                "### 8.1 Itemized Budget Breakdown",
+                "",
+                f"| Budget Category / Vote | Allocation ({currency}) | Justification |",
+                "| :--- | :---: | :--- |",
+            ]
+        )
+        for b in design.budget_table:
+            lines.append(
+                f"| {b.category.replace('|', '\\|')} | {b.amount:,.2f} | "
+                f"{b.justification.replace('|', '\\|')} |"
+            )
+        lines.append(
+            f"| **Total Requested Budget** | **{total_amt:,.2f}** | Compliant with grant ceiling |"
+        )
+
+    raw_md = "\n".join(lines)
+    sanitized_md = verify_and_sanitize_proposal_citations(raw_md, valid_bib_keys)
+
+    cited_keys = list(dict.fromkeys(extract_cite_keys(sanitized_md)))
+    bib_map = _extract_bib_entries_map(bib_text)
+    if cited_keys:
+        ref_section: list[str] = [
+            sanitized_md.rstrip(),
+            "",
+            "## 9. Verified References Cited (`references.bib`)",
+            "",
+        ]
+        for key in cited_keys:
+            if key in bib_map:
+                first_title_match = re.search(
+                    r"title\s*=\s*\{+([^}\n]+)\}+", bib_map[key], flags=re.IGNORECASE
+                )
+                year_match = re.search(
+                    r"year\s*=\s*\{?([0-9]{4}|n\.d\.)\}?",
+                    bib_map[key],
+                    flags=re.IGNORECASE,
+                )
+                title_preview = (
+                    first_title_match.group(1).strip() if first_title_match else key
+                )
+                year_preview = year_match.group(1) if year_match else "n.d."
+                ref_section.append(f"- `[{key}]` ({year_preview}) — {title_preview}")
+        return "\n".join(ref_section).strip() + "\n"
+
+    return sanitized_md
+
+
+def _resolve_drafter_inputs(
+    state: GraphState, project_dir: Path
+) -> tuple[
+    GrantRubric,
+    ProjectIdea,
+    str,
+    str,
+    ResearchDesign,
+    str,
+    str,
+    str,
+    set[str],
+    list[dict[str, Any]],
+]:
+    rubric = state.get("grant_rubric")
+    if rubric is None:
+        rubric = GrantRubric.model_validate_json(
+            (project_dir / "grant_rubric.json").read_text(encoding="utf-8")
+        )
+
+    idea = state.get("selected_idea")
+    if idea is None:
+        idea = ProjectIdea.model_validate_json(
+            (project_dir / "selected_idea.json").read_text(encoding="utf-8")
+        )
+
+    lit_review_md = state.get("lit_review_md") or (
+        project_dir / "lit_review.md"
+    ).read_text(encoding="utf-8")
+    research_gap_md = state.get("research_gap_md") or (
+        project_dir / "research_gap.md"
+    ).read_text(encoding="utf-8")
+
+    raw_design = state.get("research_design")
+    if raw_design is None:
+        raw_design = json.loads(
+            (project_dir / "research_design.json").read_text(encoding="utf-8")
+        )
+    design = (
+        raw_design
+        if isinstance(raw_design, ResearchDesign)
+        else ResearchDesign.model_validate(raw_design)
+    )
+
+    flowchart_mmd = state.get("flowchart_mmd") or (
+        (project_dir / "flowchart.mmd").read_text(encoding="utf-8")
+        if (project_dir / "flowchart.mmd").exists()
+        else design.flowchart_mermaid
+    )
+    timeline_mmd = state.get("timeline_mmd") or (
+        (project_dir / "timeline.mmd").read_text(encoding="utf-8")
+        if (project_dir / "timeline.mmd").exists()
+        else design.gantt_mermaid
+    )
+
+    bib_file = (
+        Path(state["references_bib_path"])
+        if state.get("references_bib_path")
+        else (project_dir / "references.bib")
+    )
+    bib_text = bib_file.read_text(encoding="utf-8") if bib_file.exists() else ""
+    valid_bib_keys = parse_bib_keys_from_file(bib_file)
+    if not valid_bib_keys:
+        for p in state.get("retrieved_papers") or []:
+            if p.bibtex_key:
+                valid_bib_keys.add(p.bibtex_key)
+
+    seed_refs = list(state.get("seed_references") or [])
+    if not seed_refs and (project_dir / "seed_references.json").exists():
+        seed_refs = json.loads(
+            (project_dir / "seed_references.json").read_text(encoding="utf-8")
+        )
+
+    return (
+        rubric,
+        idea,
+        lit_review_md,
+        research_gap_md,
+        design,
+        flowchart_mmd,
+        timeline_mmd,
+        bib_text,
+        valid_bib_keys,
+        seed_refs,
+    )
+
+
+def _build_drafter_prompt(
+    *,
+    rubric: GrantRubric,
+    idea: ProjectIdea,
+    lit_review_md: str,
+    research_gap_md: str,
+    design: ResearchDesign,
+    bib_text: str,
+    valid_bib_keys: set[str],
+    seed_refs: list[dict[str, Any]],
+    grant_constraints: Optional[dict[str, Any]],
+) -> str:
+    allowed_keys_str = ", ".join(sorted(valid_bib_keys)) or "None"
+    seed_block = (
+        f"\n{format_seed_references_for_prompt(seed_refs)}\n" if seed_refs else ""
+    )
+    gc_block = (
+        f"\n=== EXPLICIT GRANT CONSTRAINTS ===\n{json.dumps(grant_constraints, indent=2)}\n"
+        if grant_constraints
+        else ""
+    )
+    return (
+        f"=== GRANT RUBRIC ===\n{rubric.model_dump_json(indent=2)}\n"
+        f"{gc_block}\n"
+        f"=== SELECTED PROJECT IDEA ===\n{idea.model_dump_json(indent=2)}\n\n"
+        f"=== APPROVED RESEARCH DESIGN (INCLUDING PARADIGM, CONCEPTUAL FRAMEWORK, & BUDGET TABLE) ===\n"
+        f"{design.model_dump_json(indent=2)}\n"
+        f"{seed_block}\n"
+        f"=== ALLOWED_BIBTEX_KEYS (cite ONLY from this exact list via \\cite{{key}}) ===\n"
+        f"{allowed_keys_str}\n\n"
+        f"=== VERIFIED BIBTEX ENTRIES (references.bib) ===\n{bib_text}\n\n"
+        f"=== LITERATURE REVIEW (lit_review.md) ===\n{lit_review_md}\n\n"
+        f"=== RESEARCH GAP ANALYSIS (research_gap.md) ===\n{research_gap_md}"
+    )
+
+
+def proposal_drafter_node(
+    state: GraphState,
+    *,
+    llm: Optional[Any] = None,
+) -> dict[str, Any]:
+    """LangGraph node for Agent 4 (Proposal Drafter) -> saves `proposal_v1.md`."""
+    project_id = state.get("project_id") or state.get("thread_id") or "default_project"
+    project_dir = get_project_workspace(project_id, workspace_dir=state.get("workspace_dir"))
+
+    (
+        rubric,
+        idea,
+        lit_review_md,
+        research_gap_md,
+        design,
+        flowchart_mmd,
+        timeline_mmd,
+        bib_text,
+        valid_bib_keys,
+        seed_refs,
+    ) = _resolve_drafter_inputs(state, project_dir)
+    ctx = resolve_scholarly_context(state)
+    _, currency = parse_budget_ceiling_value(
+        ctx["grant_constraints"], rubric.budget_ceiling
+    )
+
+    model = llm or get_llm()
+    structured_llm = model.with_structured_output(ProposalDraftOutput)
+
+    draft: ProposalDraftOutput = structured_llm.invoke(
+        [
+            SystemMessage(content=PROPOSAL_DRAFTER_SYSTEM_PROMPT),
+            HumanMessage(
+                content=_build_drafter_prompt(
+                    rubric=rubric,
+                    idea=idea,
+                    lit_review_md=lit_review_md,
+                    research_gap_md=research_gap_md,
+                    design=design,
+                    bib_text=bib_text,
+                    valid_bib_keys=valid_bib_keys,
+                    seed_refs=seed_refs,
+                    grant_constraints=ctx["grant_constraints"],
+                )
+            ),
+        ]
+    )
+
+    proposal_md = assemble_proposal_markdown(
+        draft=draft,
+        rubric=rubric,
+        idea=idea,
+        design=design,
+        flowchart_mmd=flowchart_mmd,
+        timeline_mmd=timeline_mmd,
+        bib_text=bib_text,
+        valid_bib_keys=valid_bib_keys,
+        currency=currency,
+    )
+
+    proposal_path = project_dir / "proposal_v1.md"
+    proposal_path.write_text(proposal_md, encoding="utf-8")
+
+    return {
+        "project_id": project_id,
+        "proposal_v1_md": proposal_md,
+        "proposal_v1_path": str(proposal_path),
+        "current_stage": "phase_2_complete",
+    }

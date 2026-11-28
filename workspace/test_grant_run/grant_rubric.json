@@ -1,0 +1,134 @@
+{
+  "grant_title": "Geran Penyelidikan Eksploratori dan Transformatif (GET)",
+  "funding_agency": "Bahagian Kecemerlangan Penyelidikan IPT (BKPI), Jabatan Pendidikan Tinggi (JPT), Kementerian Pendidikan Tinggi (KPT)",
+  "program_or_call_id": "GET",
+  "source_language": "Bahasa Melayu (Guidelines) / Bahasa Melayu and English accepted in academic reporting and proposals",
+  "deadline": null,
+  "budget_ceiling": "RM250,000.00",
+  "project_duration": "2 or 3 years (24 or 36 months)",
+  "eligibility_criteria": [
+    "Open to active Malaysian and non-Malaysian academic staff on permanent or contract basis with the designation of Lecturer, Senior Lecturer, Associate Professor, or Professor at eligible Malaysian Public Universities (UA), Private Higher Education Institutions (IPTS), and Foreign Branch Campuses listed in Lampiran A.",
+    "The Principal Investigator (PI) must have at least two (2) years of service remaining at their institution from the application closing date.",
+    "Must have at least one (1) Malaysian co-researcher holding a permanent position from the same institution and within the same area of expertise designated as the next appointed leader.",
+    "Maximum team size: Co-researchers (academic staff or collaborators) must not exceed five (5) persons per project.",
+    "Mentorship requirement: Applicants holding the position of Lecturer, Senior Lecturer, or Associate Professor must appoint an experienced academic mentor of Special Grade C (Gred Khas C / equivalent or higher) from their own institution or another university within the same area of expertise.",
+    "Previous JPT grant performance: New applications by PIs who previously secured JPT research grants will only be considered if all prior projects and promised KPIs are fully completed and officially verified by their institution's Research Management Centre (RMC).",
+    "Applicants who are currently on or planning study leave, sabbatical leave, unpaid leave, industrial attachment, postdoctoral attachment, secondment, academic attachment, or fellowship for six (6) months or more during the call cycle, or planning to transfer to another organization, or under suspension, are disqualified from applying as PI.",
+    "Applicants must be free from disciplinary action, bankruptcy, high indebtedness, or criminal records.",
+    "Mandatory collaboration: Applicants must collaborate with relevant local industry or government/private agencies, with roles and commitments explicitly documented via Letter of Intent (LoI) or formal documentation.",
+    "Mandatory patent search proof (results form) must be submitted with each proposal.",
+    "Mandatory risk management plan (risk assessment) must be explicitly outlined in the proposal.",
+    "Institution eligibility: The applicant's institution must be registered in the eMyRA System and have submitted complete Malaysia Research Assessment (MyRA) data for the latest assessment year.",
+    "Submission limit: Each applicant may submit only one (1) application per cycle. An investigator can serve as PI a maximum of three (3) times across their career for GET and equivalent schemes (FRGS).",
+    "No duplicate funding: Projects that have received funding under the Prototype Research Grant Scheme (PRGS) for the same prototype or innovation are ineligible.",
+    "All research activities and talent development must be conducted within Malaysia."
+  ],
+  "allowable_budget_items": [
+    "Vot 11000 (Allowances for Personnel): Full-time Graduate Research Assistants (GRA) by research mode only, capped at RM3,000/month for PhD students and RM2,500/month for Master's students (no EPF/SOCSO deductions permitted). Research Assistants (RA) permitted for Malaysian citizens only, with wages adhering to institutional qualification scales including EPF and SOCSO where applicable. PI/co-researchers/collaborators cannot receive allowances.",
+    "Vot 21000 (Travel, Transportation, and Subsistence): Domestic travel and transport directly related to project data collection and conference attendance. Total travel budget must not exceed 20% of the total project allocation.",
+    "Vot 24000 (Rentals): Rental of equipment, transport, and research-specific items directly involved in the project; requires quotation and itemized justification.",
+    "Vot 27000 (Research Supplies and Consumables): Consumables, materials, and supplies directly necessary for the project; must be itemized and justified.",
+    "Vot 28000 (Minor Maintenance and Repairs): Minor building/lab/equipment repairs; maintenance of existing registered IPT equipment declared in the methodology during project tenure only.",
+    "Vot 29000 (Professional Services and Hospitality): Conference registration fees, software subscriptions, printing, hospitality, honorarium/token of appreciation (for survey respondents/subjects, enumerators, and external expert validators), professional services, data processing, translation, proofreading, editing, and article processing charges (APC). Special services / consumable training allowed up to 5% of total budget (domestic training 2 weeks to 3 months; overseas allowed via online mode only).",
+    "Vot 35000 (Accessories and Equipment): Purchase of specialized equipment, accessories upgrading existing equipment, and research-specific software. Quotations from online marketplaces (e.g., Shopee, Lazada) are strictly prohibited. Total Vot 35000 allocation must not exceed 30% of total project budget."
+  ],
+  "non_allowable_budget_items": [
+    "ICT and communication hardware (e.g., mobile phones, laptops, printers, cartridges, unless exceptionally justified, directly linked, and explicitly approved by JPT evaluation panel).",
+    "Data storage devices (e.g., external hard drives, USB thumb drives, cloud storage subscriptions, unless exceptionally justified and approved).",
+    "Reference materials, general textbooks, and similar literature.",
+    "Utility bills, telecommunications bills, and internet service charges.",
+    "Professional association / learned society membership fees.",
+    "Office furniture and fittings (e.g., desks, chairs).",
+    "Internal space or facility rental charges within the applicant's own institution.",
+    "Organizing conferences, seminars, symposia, or workshops.",
+    "Participating in innovation exhibitions, competitions, or trade fairs.",
+    "Management, administrative, or institutional overhead charges.",
+    "Payment of honorarium or allowances to the PI, co-researchers, or collaborators under Vot 29000.",
+    "Overseas physical training/courses (only online overseas training permitted).",
+    "Overseas conference travel in Year 1 (only permitted from Year 2 onwards, maximum 1 trip per project, max 2 researchers, subject to strict publication track record criteria; GRAs limited to domestic and ASEAN conferences only).",
+    "Purchasing assets within the final six (6) months before project completion.",
+    "Transferring funds to spin-off or holding companies."
+  ],
+  "thematic_priorities": [
+    "Seven (7) Research Domains: Technology and Engineering; Information and Communication Technology (ICT); Clinical and Health Sciences; Pure and Applied Sciences; Arts and Applied Arts; Social Sciences; Environment and Heritage (including sub-field 6f: Business, Accounting, Finance, Marketing, Entrepreneurship).",
+    "13th Malaysia Plan (RMK-13) Mega Trends: Changes in the Structure of Economic Blocs; Changes in Future Technology and Digital; Shifts in Demography and Quality of Life; Planetary Health Crisis; plus three additional priority areas: Education; National Security; Heritage and Local Knowledge.",
+    "RMK-13 BITARA Areas (Lampiran C): High-value Electrical and Electronics (E&E); Aerospace; Chemicals; Machinery and Equipment; Digital and ICT; Pharmaceuticals; Medical Devices; Palm Oil-based Products; Rubber-based Products.",
+    "Eight (8) National Research Clusters (Lampiran D): Food Safety & Security; Basic Infrastructure; Climate Change & Environment; Health; Education & Knowledgeable Civil Society; National Security; Social & Economic Wellbeing; Frontier Technologies & Advanced Manufacturing.",
+    "17 Big Bolds in Ekonomi MADANI (Lampiran E): Including Governance and Institutional Framework; Fiscal Sustainability and Financial System; Digital- and Technology-based HGHV Industries; Empowering MSMEs and Social Enterprises; Future-ready Talent.",
+    "10-10 MySTIE Socioeconomic Drivers (Lampiran F): Including Business and Financial Services; Smart Technology and Systems; Energy; Water and Food; Agriculture and Forestry; Environment and Biodiversity.",
+    "United Nations Sustainable Development Goals (SDGs 1 to 18 / Societal Harmony and Happiness).",
+    "Malaysia Higher Education Plan (RPTM 2026-2035) alignment.",
+    "Explicit link to relevant Ministry and its agencies (e.g., KPT, KUSKOP, MOF, KE, MITI, MoD, MOSTI)."
+  ],
+  "mandatory_sections": [
+    "Executive Summary and Research Background",
+    "Core Hypothesis / Theoretical Framework / Problem Statement (distinguishing Exploratory TRL 1-2 vs. Transformative TRL 2-3)",
+    "Clear Research Objectives and Methodology",
+    "Itemized Budget Breakdown according to Ministry Vote Codes (Vot 11000, 21000, 24000, 27000, 28000, 29000, 35000) with Vendor Quotations",
+    "Project Milestones and Execution Timeline (Gantt Chart)",
+    "Risk Assessment and Management Matrix",
+    "Evidence of Prior Patent Search (Borang Carian Paten)",
+    "Institutional and Industry/Agency Collaboration Evidence (Letter of Intent / MoU / MoA specifying roles and contributions)",
+    "Mentor Appointment Letter and Profile (for Lecturers, Senior Lecturers, and Associate Professors)",
+    "Research Output Planning and Return of Value (ROV) Estimation Sheet (Lampiran L)"
+  ],
+  "expected_outputs_kpis": [
+    "Intellectual Property (IP): Mandatory minimum of one (1) IP filed per project, with priority given to Patents / Utility Innovations (Industrial Design, Copyright, or others as detailed in Lampiran J).",
+    "Indexed Academic Publications: High-impact peer-reviewed journal articles indexed in Scopus/WoS/MyCITE with mandatory explicit acknowledgement of KPT, GET scheme, and JPT grant project code (co-authorship with industry partners strongly encouraged; predatory journals strictly prohibited).",
+    "Human Capital / Talent: Full-time postgraduate student recruitment and supervision (PhD or Master's by research, priority given to Malaysian citizens; foreign GRA recruitment capped at 50% of total GRAs); RA appointment (Malaysians only).",
+    "New Knowledge Creation / Transformative Impact: Generation of new theories, empirical models, conceptual frameworks, or radical improvements to existing policies, SOPs, processes, and systems (Exploratory TRL 1-2 or Transformative TRL 2-3).",
+    "Policy White Paper / Technical Guidelines: At least one technical guideline, policy brief, or white paper presented to and acknowledged in writing by relevant Ministries/Agencies.",
+    "End-of-Project Deliverables: Final project report, research infographics/poster (bilingual BM/English per Lampiran I), a 3-minute corporate impact video (high-definition, English voiceover with mandatory BM subtitles, 3 stakeholder testimonials per Lampiran I), and prototype documentation where applicable.",
+    "Return of Value (ROV) Tracking: Quantifiable reporting of IP, talent employability, publications, and target beneficiary impact tracked annually for three (3) years post-project completion."
+  ],
+  "formatting_and_submission_rules": [
+    "Institutional Pre-requisite: Submission via institutional RMC after two-tier internal review by at least two (2) subject matter experts holding Associate Professor or Professor rank.",
+    "Discrepancy Resolution: Appointment of a 3rd panel reviewer if internal evaluators disagree; RMC endorses final internal panel score without modification.",
+    "Audit & Governance: All applications audited by JPT Penaziran Committee; non-compliant internal reviews will result in outright rejection of all proposals from that institution.",
+    "Project Execution & Changes: Research must commence on JPT's official award date; scope and objective changes are prohibited unless demonstrating exceptional national impact and formally approved by JPT; budget virement (pindah vot) is capped at two (2) times per year and requires JKPU approval.",
+    "Asset Management: Equipment becomes joint property of the Government of Malaysia and the host IPT, must be tagged with official government asset codes, and cannot be purchased within the final 6 months of the grant.",
+    "Closure and Grace Period: Project accounts close within 6 months post-end date; research activities terminate at project end date; the 6-month window is strictly reserved for APC payments and IP filing fees."
+  ],
+  "evaluation_criteria": [
+    {
+      "name": "Exploratory or Transformative Merit",
+      "weight": null,
+      "description": "Proposal must clearly satisfy either Exploratory criteria (discovering new knowledge, theories, foundational models, or conceptual frameworks addressing fundamental questions at TRL 1-2) or Transformative criteria (radical innovation, proof-of-concept, or structural improvements to existing policies, SOPs, workflows, or socio-economic systems with measurable impact at TRL 2-3)."
+    },
+    {
+      "name": "Strategic Alignment and National Impact",
+      "weight": null,
+      "description": "Alignment with RMK-13 Mega Trends, RMK-13 BITARA focus areas, 17 Big Bolds of Ekonomi MADANI, 10-10 MySTIE drivers, SDGs, and Higher Education Transformation (RPTM 2026-2035), directly linked to relevant Ministry stakeholders."
+    },
+    {
+      "name": "Methodological Rigor and Feasibility",
+      "weight": null,
+      "description": "Clarity of research design, robust data collection protocols, sound analytical frameworks, comprehensive risk mitigation matrix, and verified patent novelty search."
+    },
+    {
+      "name": "Collaboration and Mentorship Strength",
+      "weight": null,
+      "description": "Active, verified collaboration with external industry or public agencies (backed by formal LoI/MoU), well-structured mentor involvement (Gred Khas C / Professor rank) for junior/mid-career PIs, and succession planning with a designated permanent Malaysian co-PI."
+    },
+    {
+      "name": "Return of Value (ROV) and Deliverables",
+      "weight": null,
+      "description": "Credibility and tangible return on investment regarding mandatory IP filing (patent/utility innovation prioritized), high-impact Scopus/WoS publications, postgraduate human capital development, technical guidelines/policy white papers, and corporate impact video."
+    }
+  ],
+  "key_keywords": [
+    "Geran Penyelidikan Eksploratori dan Transformatif",
+    "GET KPT",
+    "Ekonomi MADANI Big Bolds",
+    "RMK-13 Mega Trends",
+    "RMK-13 BITARA",
+    "10-10 MySTIE",
+    "Social Sciences - Business and Finance",
+    "TRL 1-3",
+    "Return of Value (ROV)",
+    "Patent Search",
+    "Mentorship Gred Khas C",
+    "MSME and Social Enterprise Financing"
+  ],
+  "summary": "The Geran Penyelidikan Eksploratori dan Transformatif (GET), administered by BKPI under the Department of Higher Education (JPT), Ministry of Higher Education Malaysia (KPT), funds foundational and transformative research up to RM250,000 for 2 to 3 years. GET is structured into two paradigms: Exploratory research (TRL 1-2, advancing frontier fundamental knowledge, models, and hypotheses) and Transformative research (TRL 2-3, radical innovation, proof-of-concept, and institutional/policy redesign). Proposals must be anchored in national blueprints (Ekonomi MADANI Big Bolds, RMK-13 BITARA, MySTIE, and SDGs), require mandatory industry/agency collaboration, verified patent novelty searches, structured senior mentorship for non-Professors, and guaranteed deliverables comprising mandatory IP filing, indexed journal publications, postgraduate talent development, policy white papers, and a 3-minute corporate impact video."
+}
