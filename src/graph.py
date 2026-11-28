@@ -307,6 +307,11 @@ def hitl_approve_gap_node(state: GraphState) -> dict[str, Any]:
         resume_value,
         default_feedback="Please refine the research gaps and strengthen alignment.",
     )
+    edited_md = (
+        resume_value.get("edited_markdown")
+        if isinstance(resume_value, dict) and resume_value.get("edited_markdown")
+        else None
+    )
 
     if approved:
         feedback_entry = HumanFeedback(
@@ -314,7 +319,7 @@ def hitl_approve_gap_node(state: GraphState) -> dict[str, Any]:
             status="approved",
             comments="Research gap analysis approved.",
         )
-        return {
+        out_ok: dict[str, Any] = {
             "gap_approved": True,
             "gap_feedback": "",
             "refetch_requested": False,
@@ -322,6 +327,9 @@ def hitl_approve_gap_node(state: GraphState) -> dict[str, Any]:
             "current_stage": "phase_1_complete",
             "feedback_history": [feedback_entry],
         }
+        if edited_md is not None:
+            out_ok["research_gap_md"] = edited_md
+        return out_ok
 
     revision_count = int(state.get("revision_count") or 0) + 1
     feedback_entry = HumanFeedback(
@@ -329,7 +337,7 @@ def hitl_approve_gap_node(state: GraphState) -> dict[str, Any]:
         status="revision_requested",
         comments=feedback,
     )
-    return {
+    out_rev: dict[str, Any] = {
         "gap_approved": False,
         "gap_feedback": feedback,
         "lit_human_feedback": feedback,
@@ -339,6 +347,9 @@ def hitl_approve_gap_node(state: GraphState) -> dict[str, Any]:
         "revision_count": revision_count,
         "feedback_history": [feedback_entry],
     }
+    if edited_md is not None:
+        out_rev["research_gap_md"] = edited_md
+    return out_rev
 
 
 def hitl_approve_design_node(state: GraphState) -> dict[str, Any]:
@@ -369,6 +380,11 @@ def hitl_approve_design_node(state: GraphState) -> dict[str, Any]:
         resume_value,
         default_feedback="Please refine the research design, RQs/ROs, and methodology.",
     )
+    edited_md = (
+        resume_value.get("edited_markdown")
+        if isinstance(resume_value, dict) and resume_value.get("edited_markdown")
+        else None
+    )
 
     if approved:
         feedback_entry = HumanFeedback(
@@ -376,12 +392,15 @@ def hitl_approve_design_node(state: GraphState) -> dict[str, Any]:
             status="approved",
             comments="Research architecture and design approved.",
         )
-        return {
+        out_ok: dict[str, Any] = {
             "design_approved": True,
             "design_feedback": None,
             "current_stage": "proposal_drafting",
             "feedback_history": [feedback_entry],
         }
+        if edited_md is not None:
+            out_ok["research_design_md"] = edited_md
+        return out_ok
 
     revision_count = int(state.get("revision_count") or 0) + 1
     feedback_entry = HumanFeedback(
@@ -389,13 +408,16 @@ def hitl_approve_design_node(state: GraphState) -> dict[str, Any]:
         status="revision_requested",
         comments=feedback,
     )
-    return {
+    out_rev: dict[str, Any] = {
         "design_approved": False,
         "design_feedback": feedback,
         "current_stage": "design_refinement",
         "revision_count": revision_count,
         "feedback_history": [feedback_entry],
     }
+    if edited_md is not None:
+        out_rev["research_design_md"] = edited_md
+    return out_rev
 
 
 def hitl_approve_final_proposal_node(state: GraphState) -> dict[str, Any]:
@@ -429,6 +451,11 @@ def hitl_approve_final_proposal_node(state: GraphState) -> dict[str, Any]:
         resume_value,
         default_feedback="Please polish clarity, executive summary, and impact statements.",
     )
+    edited_md = (
+        resume_value.get("edited_markdown")
+        if isinstance(resume_value, dict) and resume_value.get("edited_markdown")
+        else None
+    )
 
     if approved:
         feedback_entry = HumanFeedback(
@@ -436,12 +463,16 @@ def hitl_approve_final_proposal_node(state: GraphState) -> dict[str, Any]:
             status="approved",
             comments="Final peer-reviewed proposal approved for LaTeX export.",
         )
-        return {
+        out_ok: dict[str, Any] = {
             "final_approved": True,
             "final_feedback": None,
             "current_stage": "latex_export",
             "feedback_history": [feedback_entry],
         }
+        if edited_md is not None:
+            out_ok["proposal_final_md"] = edited_md
+            out_ok["current_proposal_md"] = edited_md
+        return out_ok
 
     revision_count = int(state.get("revision_count") or 0) + 1
     feedback_entry = HumanFeedback(
@@ -449,13 +480,17 @@ def hitl_approve_final_proposal_node(state: GraphState) -> dict[str, Any]:
         status="revision_requested",
         comments=feedback,
     )
-    return {
+    out_rev: dict[str, Any] = {
         "final_approved": False,
         "final_feedback": feedback,
         "current_stage": "final_proposal_polish",
         "revision_count": revision_count,
         "feedback_history": [feedback_entry],
     }
+    if edited_md is not None:
+        out_rev["proposal_final_md"] = edited_md
+        out_rev["current_proposal_md"] = edited_md
+    return out_rev
 
 
 def hitl_approve_manuscript_node(state: GraphState) -> dict[str, Any]:
@@ -485,6 +520,11 @@ def hitl_approve_manuscript_node(state: GraphState) -> dict[str, Any]:
         resume_value,
         default_feedback="Please sharpen the Discussion implications and Results framing.",
     )
+    edited_md = (
+        resume_value.get("edited_markdown")
+        if isinstance(resume_value, dict) and resume_value.get("edited_markdown")
+        else None
+    )
 
     if approved:
         feedback_entry = HumanFeedback(
@@ -492,12 +532,15 @@ def hitl_approve_manuscript_node(state: GraphState) -> dict[str, Any]:
             status="approved",
             comments="IMRaD journal manuscript approved for LaTeX export.",
         )
-        return {
+        out_ok: dict[str, Any] = {
             "manuscript_approved": True,
             "manuscript_feedback": None,
             "current_stage": "manuscript_latex_export",
             "feedback_history": [feedback_entry],
         }
+        if edited_md is not None:
+            out_ok["manuscript_md"] = edited_md
+        return out_ok
 
     revision_count = int(state.get("revision_count") or 0) + 1
     feedback_entry = HumanFeedback(
@@ -505,13 +548,16 @@ def hitl_approve_manuscript_node(state: GraphState) -> dict[str, Any]:
         status="revision_requested",
         comments=feedback,
     )
-    return {
+    out_rev: dict[str, Any] = {
         "manuscript_approved": False,
         "manuscript_feedback": feedback,
         "current_stage": "manuscript_refinement",
         "revision_count": revision_count,
         "feedback_history": [feedback_entry],
     }
+    if edited_md is not None:
+        out_rev["manuscript_md"] = edited_md
+    return out_rev
 
 
 def _route_from_start_phase4(

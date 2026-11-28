@@ -54,7 +54,10 @@ MyProposal/
 ├── SPEC.md
 ├── .env.example              # GEMINI_API_KEY, SEMANTIC_SCHOLAR_API_KEY, OPENALEX_API_KEY (optional)
 ├── requirements.txt
+├── app.py                    # Streamlit Guided Phase Wizard Dashboard (Phases 1-4 + HITL + Analytics)
 ├── main.py                   # Interactive CLI entry point for Phases 1–4 with HITL & resume
+├── .streamlit/
+│   └── config.toml           # Clean Academic Light Theme configuration
 ├── workspace/                # File-based memory (all agent outputs + checkpoints.db saved here)
 │   └── .gitkeep
 ├── src/
@@ -62,6 +65,10 @@ MyProposal/
 │   ├── config.py             # Loads env vars and model settings
 │   ├── state.py              # LangGraph GraphState TypedDict & Pydantic schemas (Phases 1–4)
 │   ├── graph.py              # LangGraph StateGraph wiring + SqliteSaver + 5 HITL gate nodes
+│   ├── ui/
+│   │   ├── __init__.py
+│   │   ├── state_bridge.py       # LangGraph checkpoint & workspace bridge for Streamlit
+│   │   └── components.py         # Stepper, Dual-Mode HITL editors, 3-round analytics, & download hub
 │   ├── templates/
 │   │   ├── proposal_template.tex   # Overleaf-ready LaTeX grant proposal template
 │   │   └── manuscript_template.tex # Overleaf-ready LaTeX IMRaD journal manuscript template
@@ -88,5 +95,6 @@ MyProposal/
     ├── test_phase3.py          # Offline unit & graph tests for Phase 3
     ├── test_figures.py         # 300-DPI PNG figure & Overleaf bundle tests
     ├── test_phase4.py          # Offline unit & graph tests for Phase 4 (IMRaD converter & LaTeX)
-    └── test_academic_rigor.py  # Offline tests for Mode A/B, seed PDFs, paradigms, budget cap, & anti-slop
+    ├── test_academic_rigor.py  # Offline tests for Mode A/B, seed PDFs, paradigms, budget cap, & anti-slop
+    └── test_streamlit_ui.py    # Headless Streamlit AppTest suite for the Guided Phase Wizard UI
 ```

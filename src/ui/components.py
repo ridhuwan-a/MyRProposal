@@ -1,0 +1,775 @@
+"""Reusable Streamlit UI components for the 4-Step Academic Grant & Publication Wizard."""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from typing import Any, Callable, Optional
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+import streamlit as st  # noqa: E402
+
+from src.ui.state_bridge import (  # noqa: E402
+    ProjectInspection,
+    advance_completed_phase,
+    extract_uploaded_results_notes,
+    resume_project_checkpoint,
+    save_direct_markdown_file,
+)
+
+ACADEMIC_CSS = """
+<style>
+.block-container {
+    padding-top: 1.6rem;
+    padding-bottom: 3rem;
+    max-width: 1220px;
+}
+.agy-hero {
+    background: linear-gradient(135deg, #1F4E79 0%, #163A5F 100%);
+    color: #FFFFFF;
+    padding: 1.35rem 1.6rem;
+    border-radius: 12px;
+    margin-bottom: 1.2rem;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+}
+.agy-hero h1 {
+    color: #FFFFFF !important;
+    font-size: 1.55rem !important;
+    margin: 0 0 0.25rem 0 !important;
+    font-weight: 700 !important;
+}
+.agy-hero p {
+    color: #E2E8F0 !important;
+    font-size: 0.94rem !important;
+    margin: 0 !important;
+}
+.wizard-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.75rem;
+    margin-bottom: 1.35rem;
+}
+.wizard-step {
+    border: 1px solid #CBD5E1;
+    background: #F8FAFC;
+    border-radius: 10px;
+    padding: 0.75rem 0.9rem;
+    text-align: left;
+}
+.wizard-step.active {
+    border: 2px solid #1F4E79;
+    background: #EFF6FF;
+}
+.wizard-step.done {
+    border: 1px solid #2B7A68;
+    background: #ECFDF5;
+}
+.wizard-step .step-num {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #475569;
+}
+.wizard-step.active .step-num { color: #1F4E79; }
+.wizard-step.done .step-num { color: #2B7A68; }
+.wizard-step .step-title {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #0F172A;
+    margin-top: 0.15rem;
+}
+.wizard-step .step-sub {
+    font-size: 0.78rem;
+    color: #64748B;
+    margin-top: 0.1rem;
+}
+.hitl-banner {
+    border-left: 5px solid #1F4E79;
+    background: #F8FAFC;
+    border-top: 1px solid #E2E8F0;
+    border-right: 1px solid #E2E8F0;
+    border-bottom: 1px solid #E2E8F0;
+    padding: 1rem 1.25rem;
+    border-radius: 8px;
+    margin-bottom: 1rem;
+}
+</style>
+"""
+
+
+def inject_academic_styles() -> None:
+    st.markdown(ACADEMIC_CSS, unsafe_allow_html=True)
+
+
+def render_hero_header(subtitle: Optional[str] = None) -> None:
+    sub = (
+        subtitle
+        or "Human-in-the-Loop Multi-Agent System: Grant Call PDF → Verified Literature → Methodological Rigor → 3-Round Peer Review → Overleaf LaTeX & IMRaD Manuscript"
+    )
+    st.markdown(
+        f'<div class="agy-hero"><h1>Academic Grant & Publication Studio</h1><p>{sub}</p></div>',
+        unsafe_allow_html=True,
+    )
+
+
+def render_phase_wizard_stepper(info: ProjectInspection) -> None:
+    """Render the horizontal 4-step guided phase progress bar."""
+    steps_meta = [
+        (1, "Phase 1: Grant & Literature", "Rubric, Ideas, S2/OpenAlex & Gaps"),
+        (2, "Phase 2: Architecture & Draft", "Paradigm, RQs/ROs, 4 PNGs & v1 Draft"),
+        (3, "Phase 3: 3-Round Review & LaTeX", "Committee Scoring, Final & Overleaf ZIP"),
+        (4, "Phase 4: IMRaD Manuscript", "Post-Grant Journal Article & LaTeX"),
+    ]
+    cards_html: list[str] = ['<div class="wizard-grid">']
+    for num, title, sub in steps_meta:
+        if (
+            (num == 1 and info.has_phase1_files and info.wizard_step > 1)
+            or (num == 2 and info.has_phase2_files and info.wizard_step > 2)
+            or (num == 3 and info.has_proposal_tex and info.wizard_step >= 3 and info.active_checkpoint != "hitl_approve_final_proposal")
+            or (num == 4 and info.has_manuscript_tex and info.active_checkpoint != "hitl_approve_manuscript")
+        ):
+            cls = "done"
+            tag = f"Step {num} • Complete"
+        elif num == info.wizard_step:
+            cls = "active"
+            tag = f"Step {num} • Active"
+        else:
+            cls = ""
+            tag = f"Step {num}"
+        cards_html.append(
+            f'<div class="wizard-step {cls}">'
+            f'<div class="step-num">{tag}</div>'
+            f'<div class="step-title">{title}</div>'
+            f'<div class="step-sub">{sub}</div>'
+            f"</div>"
+        )
+    cards_html.append("</div>")
+    st.markdown("".join(cards_html), unsafe_allow_html=True)
+
+
+def _read_text_safe(path: Path) -> str:
+    return path.read_text(encoding="utf-8") if path.exists() else ""
+
+
+def _count_bib_entries(bib_path: Path) -> int:
+    if not bib_path.exists():
+        return 0
+    return len(
+        re.findall(
+            r"^\s*@[A-Za-z]+\s*\{",
+            bib_path.read_text(encoding="utf-8"),
+            flags=re.MULTILINE,
+        )
+    )
+
+
+def render_score_progression_chart(review_history: list[dict[str, Any]]) -> None:
+    """Plot Round 1 -> 2 -> 3 weighted score progression using Matplotlib."""
+    if not review_history:
+        return
+    rounds = [f"Round {item.get('round_number', i)}" for i, item in enumerate(review_history, 1)]
+    scores = [float(item.get("overall_weighted_score", 0.0)) for item in review_history]
+
+    fig, ax = plt.subplots(figsize=(7.2, 2.7), dpi=180)
+    ax.plot(rounds, scores, marker="o", markersize=8, linewidth=2.4, color="#1F4E79")
+    ax.fill_between(range(len(rounds)), scores, color="#2E75B6", alpha=0.10)
+    for idx, sc in enumerate(scores):
+        ax.annotate(
+            f"{sc:.2f}/100",
+            (idx, sc),
+            textcoords="offset points",
+            xytext=(0, 9),
+            ha="center",
+            fontsize=9,
+            fontweight="bold",
+            color="#0F172A",
+        )
+    low_y = max(0.0, min(scores) - 12.0)
+    ax.set_ylim(low_y, 105.0)
+    ax.set_ylabel("Weighted Score (/100)", fontsize=9, fontweight="bold", color="#1E293B")
+    ax.grid(axis="y", linestyle="--", alpha=0.45, color="#CBD5E1")
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    fig.tight_layout()
+    st.pyplot(fig, width="stretch")
+    plt.close(fig)
+
+
+def render_figures_gallery(
+    project_dir: Path,
+    *,
+    include_manuscript_fig: bool = False,
+    key_prefix: str = "hub",
+) -> None:
+    """Render 300-DPI PNG figures in a clean 2-column gallery with individual download buttons."""
+    fig_dir = project_dir / "figures"
+    if not fig_dir.exists():
+        st.info("No 300-DPI figures generated yet for this project.")
+        return
+
+    catalog = [
+        ("conceptual_framework.png", "Theoretical & Conceptual Framework (300 DPI)"),
+        ("research_flowchart.png", "Multi-Stage Research Methodology Architecture (300 DPI)"),
+        ("gantt_chart.png", "Work-Package Gantt Schedule (300 DPI)"),
+        ("milestones_roadmap.png", "Milestones & Grant KPI Roadmap (300 DPI)"),
+    ]
+    if include_manuscript_fig:
+        catalog.append(
+            ("manuscript_results_summary.png", "IMRaD Findings & Robustness Summary (300 DPI)")
+        )
+
+    available = [(fname, title) for fname, title in catalog if (fig_dir / fname).exists()]
+    if not available:
+        st.info("No PNG figures found in `figures/`.")
+        return
+
+    for idx in range(0, len(available), 2):
+        cols = st.columns(2)
+        for col, (fname, title) in zip(cols, available[idx : idx + 2]):
+            fpath = fig_dir / fname
+            with col:
+                with st.container(border=True):
+                    st.markdown(f"**{title}**")
+                    st.image(str(fpath), width="stretch")
+                    st.download_button(
+                        label=f"Download {fname}",
+                        data=fpath.read_bytes(),
+                        file_name=fname,
+                        mime="image/png",
+                        key=f"dl_fig_{key_prefix}_{project_dir.name}_{fname}",
+                    )
+
+
+def _render_dual_mode_hitl_markdown_gate(
+    *,
+    info: ProjectInspection,
+    gate_title: str,
+    gate_subtitle: str,
+    markdown_filename: str,
+    approve_button_label: str,
+    feedback_placeholder: str,
+    use_phase4: bool = False,
+    graph_opener: Optional[Callable[..., Any]] = None,
+) -> None:
+    """Reusable Dual-Mode HITL Gate: Preview OR Direct Edit Markdown + AI Refinement + Approve."""
+    st.markdown(
+        f'<div class="hitl-banner"><strong>{gate_title}</strong><br/>'
+        f'<span style="color:#475569;font-size:0.9rem;">{gate_subtitle}</span></div>',
+        unsafe_allow_html=True,
+    )
+
+    md_path = info.project_dir / markdown_filename
+    current_md = _read_text_safe(md_path)
+
+    edit_toggle_key = f"direct_edit_{info.project_id}_{markdown_filename}"
+    direct_edit = st.toggle(
+        f"Direct Edit `{markdown_filename}` before approving",
+        key=edit_toggle_key,
+    )
+
+    edited_md_value: Optional[str] = None
+    if direct_edit:
+        new_text = st.text_area(
+            f"Editing `{markdown_filename}`",
+            value=current_md,
+            height=380,
+            key=f"ta_{info.project_id}_{markdown_filename}",
+        )
+        edited_md_value = new_text
+        if st.button(
+            f"Save Direct Edits to {markdown_filename}",
+            key=f"save_btn_{info.project_id}_{markdown_filename}",
+        ):
+            save_direct_markdown_file(info.project_id, markdown_filename, new_text)
+            st.success(f"Saved manual edits to `{markdown_filename}`.")
+            st.rerun()
+    else:
+        with st.container(border=True):
+            st.markdown(current_md or "_Artifact file is empty._")
+
+    st.divider()
+    col_approve, col_refine = st.columns([1, 2])
+
+    with col_approve:
+        st.markdown("**Ready to proceed?**")
+        if st.button(
+            approve_button_label,
+            type="primary",
+            width="stretch",
+            key=f"approve_{info.project_id}_{markdown_filename}",
+        ):
+            if edited_md_value is not None and edited_md_value.strip() != current_md.strip():
+                save_direct_markdown_file(info.project_id, markdown_filename, edited_md_value)
+            latest_disk_md = _read_text_safe(md_path)
+            with st.status("Advancing pipeline...", expanded=True) as status:
+                logs = resume_project_checkpoint(
+                    info.project_id,
+                    {"approved": True, "edited_markdown": latest_disk_md},
+                    use_phase4=use_phase4,
+                    graph_opener=graph_opener,
+                )
+                if logs.strip():
+                    st.code(logs, language="text")
+                status.update(label="Completed stage transition!", state="complete")
+            st.rerun()
+
+    with col_refine:
+        feedback_txt = st.text_area(
+            "Or request AI Agent refinement:",
+            placeholder=feedback_placeholder,
+            height=95,
+            key=f"fb_{info.project_id}_{markdown_filename}",
+        )
+        if st.button(
+            "Run AI Refinement",
+            width="stretch",
+            key=f"refine_{info.project_id}_{markdown_filename}",
+        ):
+            if not feedback_txt.strip():
+                st.warning("Please enter refinement instructions first.")
+            else:
+                if edited_md_value is not None and edited_md_value.strip() != current_md.strip():
+                    save_direct_markdown_file(info.project_id, markdown_filename, edited_md_value)
+                latest_disk_md = _read_text_safe(md_path)
+                with st.status("Refining artifact based on your feedback...", expanded=True) as status:
+                    logs = resume_project_checkpoint(
+                        info.project_id,
+                        {
+                            "approved": False,
+                            "feedback": feedback_txt.strip(),
+                            "edited_markdown": latest_disk_md,
+                        },
+                        use_phase4=use_phase4,
+                        graph_opener=graph_opener,
+                    )
+                    if logs.strip():
+                        st.code(logs, language="text")
+                    status.update(label="Refinement complete!", state="complete")
+                st.rerun()
+
+
+def render_active_hitl_gate(
+    info: ProjectInspection,
+    *,
+    graph_opener: Optional[Callable[..., Any]] = None,
+) -> None:
+    """Render the currently paused HITL checkpoint action card (Checkpoints 1..5)."""
+    ckpt = info.active_checkpoint
+    payload = info.interrupt_payload
+
+    if ckpt == "hitl_select_idea":
+        st.markdown(
+            '<div class="hitl-banner"><strong>HITL Checkpoint 1 — Select or Customize Project Idea</strong><br/>'
+            '<span style="color:#475569;font-size:0.9rem;">Review the candidate concepts tailored to your grant rubric, then select one or add custom modifications to launch Literature & Gap Search.</span></div>',
+            unsafe_allow_html=True,
+        )
+        ideas = payload.get("proposed_ideas") or []
+        cols = st.columns(min(3, max(1, len(ideas))))
+        for idx, idea in enumerate(ideas):
+            with cols[idx % len(cols)]:
+                with st.container(border=True):
+                    st.markdown(f"#### {idea.get('idea_id', f'IDEA-{idx+1}')}")
+                    st.markdown(f"**{idea.get('title', '')}**")
+                    st.caption(f"Theme: {idea.get('target_theme', 'N/A')}")
+                    st.write(idea.get("core_concept", ""))
+                    with st.expander("Rubric Alignment & Keywords"):
+                        st.write(idea.get("rubric_alignment", ""))
+                        kws = ", ".join(idea.get("preliminary_keywords") or [])
+                        if kws:
+                            st.caption(f"Keywords: {kws}")
+
+        direct_edit_ideas = st.toggle(
+            "Direct Edit `ideas.md` reference notes",
+            key=f"de_ideas_{info.project_id}",
+        )
+        if direct_edit_ideas:
+            ideas_md = _read_text_safe(info.project_dir / "ideas.md")
+            updated_ideas = st.text_area(
+                "Editing `ideas.md`", value=ideas_md, height=260, key=f"ta_ideas_{info.project_id}"
+            )
+            if st.button("Save `ideas.md`", key=f"save_ideas_{info.project_id}"):
+                save_direct_markdown_file(info.project_id, "ideas.md", updated_ideas)
+                st.success("Saved `ideas.md`.")
+
+        options = [
+            f"{i+1}. {idea.get('idea_id', f'IDEA-{i+1}')}: {idea.get('title', '')[:75]}"
+            for i, idea in enumerate(ideas)
+        ] + ["Custom Project Idea (write from scratch)"]
+        selected_label = st.radio(
+            "Choose Idea Direction:",
+            options=options,
+            key=f"idea_radio_{info.project_id}",
+        )
+        mod_text = st.text_area(
+            "Optional Modifications (or full Custom Idea if selected above):",
+            placeholder="e.g., Focus empirical sample specifically on women-led rural agrotech MSMEs...",
+            height=85,
+            key=f"idea_mod_{info.project_id}",
+        )
+        if st.button(
+            "Confirm Selection & Run Literature Search (Agent 2)",
+            type="primary",
+            key=f"confirm_idea_{info.project_id}",
+        ):
+            if selected_label.startswith("Custom Project Idea"):
+                if not mod_text.strip():
+                    st.warning("Please describe your custom project idea in the box above.")
+                    return
+                resume_val: Any = mod_text.strip()
+            else:
+                choice_idx = int(selected_label.split(".", 1)[0])
+                resume_val = (
+                    f"{choice_idx}: {mod_text.strip()}"
+                    if mod_text.strip()
+                    else choice_idx
+                )
+            with st.status(
+                "Running Agent 2 (Semantic Scholar -> OpenAlex 2-Strike Router & Gap Synthesis)...",
+                expanded=True,
+            ) as status:
+                logs = resume_project_checkpoint(
+                    info.project_id, resume_val, graph_opener=graph_opener
+                )
+                if logs.strip():
+                    st.code(logs, language="text")
+                status.update(label="Literature & Gap Synthesis ready!", state="complete")
+            st.rerun()
+
+    elif ckpt == "hitl_approve_gap":
+        bib_count = _count_bib_entries(info.project_dir / "references.bib")
+        _render_dual_mode_hitl_markdown_gate(
+            info=info,
+            gate_title=f"HITL Checkpoint 2 — Review Research Gaps ({bib_count} Verified BibTeX References)",
+            gate_subtitle="Inspect or hand-edit research_gap.md, request refinement over cached papers, or approve to design the Research Architecture.",
+            markdown_filename="research_gap.md",
+            approve_button_label="Approve Gaps & Run Research Architect (Agent 3)",
+            feedback_placeholder="e.g., Sharpen GAP-1 around ASEAN regulatory sandboxes and longitudinal survival...",
+            graph_opener=graph_opener,
+        )
+
+    elif ckpt == "hitl_approve_design":
+        st.subheader("Generated 300-DPI Architecture & Schedule Visuals")
+        render_figures_gallery(info.project_dir, key_prefix="gate3")
+        _render_dual_mode_hitl_markdown_gate(
+            info=info,
+            gate_title="HITL Checkpoint 3 — Approve Research Architecture, Paradigm & Budget",
+            gate_subtitle="Verify 1-to-1 RQs/ROs, Paradigm Rigor, Conceptual Framework, 300-DPI Figures, and Itemized Budget before drafting & 3-round peer review.",
+            markdown_filename="research_design.md",
+            approve_button_label="Approve Design -> Draft & Run 3-Round Review (Agents 4 & 5)",
+            feedback_placeholder="e.g., Add Callaway-Sant'Anna staggered DiD robustness check to RO2...",
+            graph_opener=graph_opener,
+        )
+
+    elif ckpt == "hitl_approve_final_proposal":
+        render_phase3_review_analytics(info)
+        _render_dual_mode_hitl_markdown_gate(
+            info=info,
+            gate_title="HITL Checkpoint 4 — Final Proposal Approval & Overleaf LaTeX Export",
+            gate_subtitle="Review the 3-round committee progression and proposal_final.md, then approve to generate proposal.tex & proposal_overleaf_bundle.zip.",
+            markdown_filename="proposal_final.md",
+            approve_button_label="Approve & Export Overleaf LaTeX Bundle (Agent 6a)",
+            feedback_placeholder="e.g., Emphasize open-source policy toolkit adoption in the Executive Summary...",
+            graph_opener=graph_opener,
+        )
+
+    elif ckpt == "hitl_approve_manuscript":
+        render_figures_gallery(info.project_dir, include_manuscript_fig=True, key_prefix="gate5")
+        _render_dual_mode_hitl_markdown_gate(
+            info=info,
+            gate_title="HITL Checkpoint 5 — Approve IMRaD Journal Manuscript",
+            gate_subtitle="Review or directly edit manuscript_imrad.md before exporting manuscript.tex & manuscript_overleaf_bundle.zip.",
+            markdown_filename="manuscript_imrad.md",
+            approve_button_label="Approve & Export IMRaD Overleaf Bundle (Agent 6b)",
+            feedback_placeholder="e.g., Expand subgroup heterogeneity discussion in Section 4...",
+            use_phase4=True,
+            graph_opener=graph_opener,
+        )
+
+
+def render_phase3_review_analytics(info: ProjectInspection) -> None:
+    """Render Full Interactive Phase 3 Analytics: score chart, persona critiques, & version switcher."""
+    history = info.review_history
+    if not history:
+        return
+
+    st.subheader("3-Round Grant Review Committee Analytics")
+    cols_m = st.columns(len(history))
+    prev: Optional[float] = None
+    for col, item in zip(cols_m, history):
+        r_num = item.get("round_number")
+        sc = float(item.get("overall_weighted_score", 0.0))
+        verdict = item.get("panel_verdict", "")
+        delta = None if prev is None else f"{sc - prev:+.2f}"
+        prev = sc
+        with col:
+            st.metric(
+                label=f"Round {r_num} ({verdict})",
+                value=f"{sc:.2f} / 100",
+                delta=delta,
+            )
+
+    render_score_progression_chart(history)
+
+    round_tabs = st.tabs([f"Round {item.get('round_number')} Critiques" for item in history])
+    for r_tab, item in zip(round_tabs, history):
+        with r_tab:
+            c_scores = item.get("criterion_scores") or []
+            if c_scores:
+                st.dataframe(
+                    [
+                        {
+                            "Criterion": c.get("criterion_name"),
+                            "Weight": c.get("weight"),
+                            "Score (/100)": c.get("score_out_of_100"),
+                            "Justification": c.get("justification"),
+                        }
+                        for c in c_scores
+                    ],
+                    width="stretch",
+                    hide_index=True,
+                )
+            p_tabs = st.tabs(
+                [
+                    "Domain Specialist",
+                    "Methodologist",
+                    "Grant Officer",
+                    "Applied Changelog",
+                ]
+            )
+            with p_tabs[0]:
+                for pt in item.get("domain_specialist_critique") or []:
+                    st.markdown(f"- {pt}")
+            with p_tabs[1]:
+                for pt in item.get("methodologist_critique") or []:
+                    st.markdown(f"- {pt}")
+            with p_tabs[2]:
+                for pt in item.get("grant_officer_critique") or []:
+                    st.markdown(f"- {pt}")
+            with p_tabs[3]:
+                chg = item.get("revision_changelog") or []
+                if chg:
+                    for pt in chg:
+                        st.markdown(f"- {pt}")
+                else:
+                    st.caption("No changelog recorded for this round.")
+
+
+def render_export_and_artifact_hub(
+    info: ProjectInspection,
+    *,
+    graph_opener: Optional[Callable[..., Any]] = None,
+) -> None:
+    """Render completed deliverables, draft version switcher, figure gallery, .tex preview, & Step 4 card."""
+    pdir = info.project_dir
+
+    # Prominent 1-Click Export Download Bar if Phase 3 or Phase 4 outputs exist
+    dl_items: list[tuple[str, Path, str]] = []
+    if (pdir / "proposal_overleaf_bundle.zip").exists():
+        dl_items.append(
+            ("📦 Proposal Overleaf Bundle (.zip)", pdir / "proposal_overleaf_bundle.zip", "application/zip")
+        )
+    if (pdir / "proposal.tex").exists():
+        dl_items.append(("📄 proposal.tex", pdir / "proposal.tex", "application/x-tex"))
+    if (pdir / "proposal.pdf").exists():
+        dl_items.append(("📕 proposal.pdf", pdir / "proposal.pdf", "application/pdf"))
+    if (pdir / "manuscript_overleaf_bundle.zip").exists():
+        dl_items.append(
+            ("📦 IMRaD Manuscript Bundle (.zip)", pdir / "manuscript_overleaf_bundle.zip", "application/zip")
+        )
+    if (pdir / "manuscript.tex").exists():
+        dl_items.append(("📄 manuscript.tex", pdir / "manuscript.tex", "application/x-tex"))
+
+    if dl_items:
+        st.subheader("1-Click Overleaf & LaTeX Downloads")
+        dcols = st.columns(len(dl_items))
+        for col, (lbl, path, mime) in zip(dcols, dl_items):
+            with col:
+                st.download_button(
+                    label=lbl,
+                    data=path.read_bytes(),
+                    file_name=path.name,
+                    mime=mime,
+                    width="stretch",
+                    key=f"hub_dl_{info.project_id}_{path.name}",
+                )
+
+    # Continuation triggers for legacy/completed intermediate phases when no HITL gate is paused
+    if info.active_checkpoint is None:
+        if info.has_phase1_files and not info.has_phase2_files:
+            with st.container(border=True):
+                st.markdown("#### Phase 1 Complete — Ready for Phase 2 (Research Architect)")
+                if st.button(
+                    "Advance into Phase 2 (Research Architect)",
+                    type="primary",
+                    key=f"adv_p2_{info.project_id}",
+                ):
+                    with st.status("Running Agent 3 (Research Architect & 300-DPI Figures)...", expanded=True):
+                        advance_completed_phase(info.project_id, 2, graph_opener=graph_opener)
+                    st.rerun()
+        elif info.has_phase2_files and not info.has_proposal_tex:
+            with st.container(border=True):
+                st.markdown("#### Phase 2 Complete — Ready for Phase 3 (3-Round Review Committee)")
+                if st.button(
+                    "Run Phase 3 (3-Round Review Committee)",
+                    type="primary",
+                    key=f"adv_p3_{info.project_id}",
+                ):
+                    with st.status("Running 3-Round Grant Review Committee...", expanded=True) as status:
+                        logs = advance_completed_phase(info.project_id, 3, graph_opener=graph_opener)
+                        if logs.strip():
+                            st.code(logs, language="text")
+                        status.update(label="3-Round Review Complete!", state="complete")
+                    st.rerun()
+
+    # Step 4 On-Demand IMRaD Journal Manuscript Converter Card (available once proposal draft exists!)
+    if info.active_checkpoint is None and (info.has_proposal_tex or info.has_phase2_files):
+        with st.container(border=True):
+            st.markdown("### Step 4 — On-Demand IMRaD Journal Manuscript Converter (Agent 6b)")
+            st.caption(
+                "Convert your research design, verified bibliography, and empirical findings into a journal-ready IMRaD manuscript (`manuscript.tex` + Overleaf ZIP). Leave empirical results empty to generate a Stage-1 Registered Report shell with explicit `[EMPIRICAL PLACEHOLDER]` markers."
+            )
+            c1, c2 = st.columns([1, 1])
+            with c1:
+                target_journal = st.text_input(
+                    "Target Academic Journal",
+                    value="Journal of Business Venturing",
+                    key=f"p4_journal_{info.project_id}",
+                )
+                results_upload = st.file_uploader(
+                    "Upload Empirical Results / Findings (Optional: .pdf, .md, .txt, .csv)",
+                    type=["pdf", "md", "txt", "csv", "json"],
+                    key=f"p4_res_up_{info.project_id}",
+                )
+            with c2:
+                inline_notes = st.text_area(
+                    "Or Paste Key Empirical Estimates / Findings Notes (Optional)",
+                    placeholder="e.g., 2SLS first-stage F = 34.2; lead-investor co-investment lifts completion by 28.4% (p < 0.01)...",
+                    height=122,
+                    key=f"p4_notes_{info.project_id}",
+                )
+
+            btn_lbl = (
+                "Re-Generate IMRaD Journal Manuscript"
+                if info.has_manuscript_tex
+                else "Convert Project to IMRaD Journal Manuscript"
+            )
+            if st.button(btn_lbl, type="primary", key=f"run_p4_{info.project_id}"):
+                file_notes = extract_uploaded_results_notes(info.project_id, results_upload)
+                combined_notes = "\n\n".join(
+                    part for part in (file_notes.strip(), inline_notes.strip()) if part
+                )
+                with st.status(
+                    "Running Agent 6b (IMRaD Manuscript Converter & Results Synthesis Figure)...",
+                    expanded=True,
+                ) as status:
+                    logs = advance_completed_phase(
+                        info.project_id,
+                        4,
+                        target_journal=target_journal,
+                        research_outputs_notes=combined_notes,
+                        graph_opener=graph_opener,
+                    )
+                    if logs.strip():
+                        st.code(logs, language="text")
+                    status.update(label="IMRaD Draft Ready for HITL Review!", state="complete")
+                st.rerun()
+
+    st.divider()
+    st.subheader("Workspace Artifact Explorer")
+    tabs = st.tabs(
+        [
+            "Proposal Drafts (v1→Final)",
+            "3-Round Scorecard",
+            "300-DPI Figures",
+            "LaTeX & BibTeX Source",
+            "Phase 1 & 2 Foundations",
+            "IMRaD Manuscript",
+        ]
+    )
+
+    # Tab 0: Draft Version Switcher
+    with tabs[0]:
+        draft_candidates = [
+            ("Final Proposal (`proposal_final.md`)", pdir / "proposal_final.md"),
+            ("Round 2 Revision (`proposal_v3.md`)", pdir / "proposal_v3.md"),
+            ("Round 1 Revision (`proposal_v2.md`)", pdir / "proposal_v2.md"),
+            ("Initial Draft (`proposal_v1.md`)", pdir / "proposal_v1.md"),
+        ]
+        avail_drafts = [(lbl, p) for lbl, p in draft_candidates if p.exists()]
+        if avail_drafts:
+            chosen_lbl = st.segmented_control(
+                "Select Proposal Version:",
+                options=[lbl for lbl, _ in avail_drafts],
+                default=avail_drafts[0][0],
+                key=f"ver_switch_{info.project_id}",
+            )
+            chosen_path = dict(avail_drafts).get(chosen_lbl or avail_drafts[0][0], avail_drafts[0][1])
+            st.markdown(_read_text_safe(chosen_path))
+        else:
+            st.info("Proposal drafts will appear here once Phase 2 completes.")
+
+    # Tab 1: 3-Round Scorecard
+    with tabs[1]:
+        if info.review_history and info.active_checkpoint != "hitl_approve_final_proposal":
+            render_phase3_review_analytics(info)
+        elif (pdir / "review_scorecard.md").exists():
+            st.markdown(_read_text_safe(pdir / "review_scorecard.md"))
+        else:
+            st.info("3-round review analytics will appear here once Phase 3 runs.")
+
+    # Tab 2: 300-DPI Figures
+    with tabs[2]:
+        render_figures_gallery(pdir, include_manuscript_fig=True, key_prefix="explorer")
+
+    # Tab 3: LaTeX & BibTeX Source
+    with tabs[3]:
+        src_subtabs = st.tabs(["proposal.tex", "references.bib", "manuscript.tex"])
+        with src_subtabs[0]:
+            tex_txt = _read_text_safe(pdir / "proposal.tex")
+            if tex_txt:
+                st.code(tex_txt, language="latex")
+            else:
+                st.info("`proposal.tex` not exported yet.")
+        with src_subtabs[1]:
+            bib_txt = _read_text_safe(pdir / "references.bib")
+            if bib_txt:
+                st.code(bib_txt, language="bibtex")
+            else:
+                st.info("`references.bib` not generated yet.")
+        with src_subtabs[2]:
+            mtex_txt = _read_text_safe(pdir / "manuscript.tex")
+            if mtex_txt:
+                st.code(mtex_txt, language="latex")
+            else:
+                st.info("`manuscript.tex` not exported yet.")
+
+    # Tab 4: Phase 1 & 2 Foundations
+    with tabs[4]:
+        f_sub = st.tabs(
+            ["Grant Rubric", "Candidate Ideas", "Literature Review", "Research Gaps", "Research Design"]
+        )
+        with f_sub[0]:
+            if (pdir / "grant_rubric.json").exists():
+                st.json(json.loads(_read_text_safe(pdir / "grant_rubric.json")))
+            else:
+                st.info("No `grant_rubric.json` yet.")
+        with f_sub[1]:
+            st.markdown(_read_text_safe(pdir / "ideas.md") or "_No ideas.md yet._")
+        with f_sub[2]:
+            st.markdown(_read_text_safe(pdir / "lit_review.md") or "_No lit_review.md yet._")
+        with f_sub[3]:
+            st.markdown(_read_text_safe(pdir / "research_gap.md") or "_No research_gap.md yet._")
+        with f_sub[4]:
+            st.markdown(_read_text_safe(pdir / "research_design.md") or "_No research_design.md yet._")
+
+    # Tab 5: IMRaD Manuscript
+    with tabs[5]:
+        if (pdir / "manuscript_imrad.md").exists():
+            st.markdown(_read_text_safe(pdir / "manuscript_imrad.md"))
+        else:
+            st.info("Use the Step 4 card above to generate `manuscript_imrad.md`.")
