@@ -22,7 +22,7 @@ from src.state import (
     ResearchGap,
     SeedReferenceRecord,
 )
-from src.tools.literature_search import search_literature_batch
+from src.tools.literature_search import compute_source_stats, search_literature_batch
 from src.tools.reference_ingestor import (
     format_seed_references_for_prompt,
     ingest_seed_references,
@@ -553,13 +553,19 @@ def lit_reviewer_node(
 
     # Step 3: Merge optional seed references + API papers into references.bib & save papers_raw.json
     combined_bib, final_seeds, papers = merge_seed_and_api_bibtex(raw_seed_list, papers)
+    source_stats = compute_source_stats(papers, seed_refs=final_seeds)
 
     papers_raw_path = project_dir / "papers_raw.json"
+    source_stats_path = project_dir / "source_stats.json"
     references_bib_path = project_dir / "references.bib"
 
     papers_raw_payload = [p.model_dump() for p in papers]
     papers_raw_path.write_text(
         json.dumps(papers_raw_payload, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    source_stats_path.write_text(
+        json.dumps(source_stats, indent=2),
         encoding="utf-8",
     )
     references_bib_path.write_text(
@@ -617,6 +623,7 @@ def lit_reviewer_node(
         key_themes=draft.key_themes,
         identified_gaps=verified_gaps,
         recommended_focus=clean_recommended,
+        source_stats=source_stats,
     )
 
     lit_review_path = project_dir / "lit_review.md"

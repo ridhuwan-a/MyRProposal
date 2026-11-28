@@ -9,7 +9,7 @@ from typing import Annotated, Any, Literal, Optional, TypedDict
 from pydantic import BaseModel, Field, model_validator
 
 ApprovalStatus = Literal["pending", "approved", "revision_requested", "rejected"]
-LiteratureSourceAPI = Literal["semantic_scholar", "openalex"]
+LiteratureSourceAPI = Literal["semantic_scholar", "openalex", "crossref", "arxiv"]
 AimMode = Literal["guided", "fast_track"]
 ResearchParadigm = Literal["positivism", "interpretivism", "pragmatism"]
 SeedDocType = Literal["journal_article", "policy_blueprint", "statistical_report"]
@@ -168,12 +168,12 @@ class GrantAnalystOutput(BaseModel):
 
 
 class PaperRecord(BaseModel):
-    """Unified normalized academic paper schema across Semantic Scholar and OpenAlex."""
+    """Unified normalized academic paper schema across S2, OpenAlex, Crossref, and arXiv."""
 
     paper_id: str = Field(..., description="Provider-specific unique paper ID.")
     source_api: LiteratureSourceAPI = Field(
         default="semantic_scholar",
-        description="Origin API ('semantic_scholar' or 'openalex').",
+        description="Origin API ('semantic_scholar', 'openalex', 'crossref', or 'arxiv').",
     )
     title: str = Field(..., description="Paper title.")
     abstract: str = Field(default="", description="Plain-text paper abstract.")
@@ -185,6 +185,14 @@ class PaperRecord(BaseModel):
     venue: Optional[str] = Field(default=None, description="Journal or conference venue.")
     bibtex_key: str = Field(default="", description="Verified citation key for LaTeX/Markdown.")
     bibtex: str = Field(default="", description="Valid BibTeX entry matching bibtex_key.")
+    doi_verified: bool = Field(
+        default=False,
+        description="True when verified against doi.org / Crossref authoritative metadata.",
+    )
+    is_preprint: bool = Field(
+        default=False,
+        description="True for working papers / preprints (e.g., arXiv).",
+    )
 
 
 class ResearchGap(BaseModel):
@@ -246,6 +254,10 @@ class LiteratureSynthesis(BaseModel):
     recommended_focus: str = Field(
         ...,
         description="Recommended gap and strategic framing to carry forward into Phase 2 proposal design.",
+    )
+    source_stats: dict[str, int] = Field(
+        default_factory=dict,
+        description="Counts by source_api, seed_pdf, and doi_verified.",
     )
 
 

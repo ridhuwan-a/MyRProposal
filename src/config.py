@@ -166,10 +166,10 @@ def get_admin_passcode() -> Optional[str]:
     return code or None
 
 
-def get_contact_email() -> Optional[str]:
-    """Return configured `CONTACT_EMAIL` (from env or `st.secrets`) for polite API User-Agent headers."""
-    email = get_setting("CONTACT_EMAIL")
-    return email or None
+def get_contact_email() -> str:
+    """Return configured `CONTACT_EMAIL` for Crossref Polite Pool (defaults to researcher@myproposal.local)."""
+    email = get_setting("CONTACT_EMAIL", "researcher@myproposal.local")
+    return email or "researcher@myproposal.local"
 
 
 def fetch_google_gemini_models(api_key: Optional[str] = None) -> list[str]:
