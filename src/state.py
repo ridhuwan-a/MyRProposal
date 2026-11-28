@@ -994,8 +994,9 @@ class GraphState(TypedDict, total=False):
     final_approved: bool
     final_feedback: Optional[str]
 
-    # Agent 6a (LaTeX Proposal Exporter) outputs (Phase 3)
+    # Agent 6a (LaTeX / Word / Direct PDF Proposal Exporter) outputs (Phase 3)
     proposal_tex_path: str
+    proposal_docx_path: Optional[str]
     proposal_pdf_path: Optional[str]
     readme_latex_path: Optional[str]
     overleaf_bundle_zip_path: Optional[str]
@@ -1011,6 +1012,7 @@ class GraphState(TypedDict, total=False):
     manuscript_approved: bool
     manuscript_feedback: Optional[str]
     manuscript_tex_path: Optional[str]
+    manuscript_docx_path: Optional[str]
     manuscript_pdf_path: Optional[str]
     readme_manuscript_path: Optional[str]
     manuscript_overleaf_zip_path: Optional[str]

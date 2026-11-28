@@ -17,6 +17,7 @@ from src.agents.research_architect import (
 )
 from src.config import PROJECT_ROOT, get_project_workspace
 from src.state import GrantRubric, GraphState, ProjectIdea, ResearchDesign
+from src.tools.document_exporter import export_proposal_docx_and_pdf
 from src.tools.figure_generator import generate_all_project_figures
 
 TEMPLATE_PATH = PROJECT_ROOT / "src" / "templates" / "proposal_template.tex"
@@ -918,18 +919,29 @@ def latex_exporter_node(
     tex_path.write_text(rendered_tex, encoding="utf-8")
 
     bundle_zip_path = create_overleaf_bundle_zip(project_dir)
-    pdf_path = _try_compile_pdf(project_dir) if compile_pdf else None
+    latex_pdf_path = _try_compile_pdf(project_dir) if compile_pdf else None
+
+    docx_path, direct_pdf_path = export_proposal_docx_and_pdf(
+        project_dir,
+        rubric=rubric,
+        idea=idea,
+        proposal_md=proposal_md,
+        research_design=research_design,
+        overwrite_pdf=(latex_pdf_path is None),
+    )
+    final_pdf_path = latex_pdf_path or direct_pdf_path
 
     readme_path = project_dir / "README_LATEX.md"
     readme_path.write_text(
-        build_readme_latex(project_id, pdf_compiled=pdf_path is not None),
+        build_readme_latex(project_id, pdf_compiled=final_pdf_path is not None),
         encoding="utf-8",
     )
 
     return {
         "project_id": project_id,
         "proposal_tex_path": str(tex_path),
-        "proposal_pdf_path": str(pdf_path) if pdf_path else None,
+        "proposal_docx_path": str(docx_path),
+        "proposal_pdf_path": str(final_pdf_path),
         "readme_latex_path": str(readme_path),
         "overleaf_bundle_zip_path": str(bundle_zip_path),
         "current_stage": "phase_3_complete",

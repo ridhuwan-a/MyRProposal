@@ -251,6 +251,8 @@ def test_streamlit_guided_wizard_end_to_end_apptest(
     assert info_p3_done.active_checkpoint is None
     assert info_p3_done.badge == "Proposal Ready"
     assert (ws / "ui_e2e_proj" / "proposal.tex").exists()
+    assert (ws / "ui_e2e_proj" / "proposal.docx").exists()
+    assert (ws / "ui_e2e_proj" / "proposal.pdf").exists()
     assert (ws / "ui_e2e_proj" / "proposal_overleaf_bundle.zip").exists()
 
     # 6. Trigger On-Demand Step 4 IMRaD Manuscript Converter card -> pauses at Gate 5
@@ -263,7 +265,7 @@ def test_streamlit_guided_wizard_end_to_end_apptest(
     info_5 = inspect_project("ui_e2e_proj", graph_opener=_mock_opener)
     assert info_5.active_checkpoint == "hitl_approve_manuscript"
 
-    # 7. Approve IMRaD Manuscript at Gate 5 -> exports manuscript.tex & manuscript_overleaf_bundle.zip
+    # 7. Approve IMRaD Manuscript at Gate 5 -> exports manuscript.tex, .docx, .pdf, & Overleaf ZIP
     at.button(key="approve_ui_e2e_proj_manuscript_imrad.md").click()
     at.run()
     assert not at.exception
@@ -271,6 +273,8 @@ def test_streamlit_guided_wizard_end_to_end_apptest(
     assert info_p4_done.active_checkpoint is None
     assert info_p4_done.badge == "IMRaD Ready"
     assert (ws / "ui_e2e_proj" / "manuscript.tex").exists()
+    assert (ws / "ui_e2e_proj" / "manuscript.docx").exists()
+    assert (ws / "ui_e2e_proj" / "manuscript.pdf").exists()
     assert (ws / "ui_e2e_proj" / "manuscript_overleaf_bundle.zip").exists()
 
 

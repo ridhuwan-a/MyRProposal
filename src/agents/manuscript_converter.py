@@ -24,6 +24,7 @@ from src.agents.lit_reviewer import extract_cite_keys, sanitize_verified_citatio
 from src.agents.proposal_drafter import verify_and_sanitize_proposal_citations
 from src.agents.research_architect import parse_bib_keys_from_file
 from src.config import PROJECT_ROOT, get_llm, get_project_workspace
+from src.tools.document_exporter import export_manuscript_docx_and_pdf
 from src.state import (
     GrantRubric,
     GraphState,
@@ -795,7 +796,16 @@ def manuscript_latex_exporter_node(
     tex_path.write_text(rendered_tex, encoding="utf-8")
 
     zip_path = create_manuscript_overleaf_zip(project_dir)
-    pdf_path = _try_compile_manuscript_pdf(project_dir) if compile_pdf else None
+    latex_pdf_path = _try_compile_manuscript_pdf(project_dir) if compile_pdf else None
+
+    docx_path, direct_pdf_path = export_manuscript_docx_and_pdf(
+        project_dir,
+        manuscript=ms,
+        target_journal=target_journal,
+        research_design=research_design,
+        overwrite_pdf=(latex_pdf_path is None),
+    )
+    final_pdf_path = latex_pdf_path or direct_pdf_path
 
     readme_path = project_dir / "README_MANUSCRIPT_LATEX.md"
     readme_path.write_text(
@@ -811,7 +821,8 @@ def manuscript_latex_exporter_node(
     return {
         "project_id": project_id,
         "manuscript_tex_path": str(tex_path),
-        "manuscript_pdf_path": str(pdf_path) if pdf_path else None,
+        "manuscript_docx_path": str(docx_path),
+        "manuscript_pdf_path": str(final_pdf_path),
         "readme_manuscript_path": str(readme_path),
         "manuscript_overleaf_zip_path": str(zip_path),
         "current_stage": "phase_4_complete",

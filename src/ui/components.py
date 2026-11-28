@@ -13,6 +13,10 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import streamlit as st  # noqa: E402
 
+from src.tools.document_exporter import (  # noqa: E402
+    export_manuscript_docx_and_pdf,
+    export_proposal_docx_and_pdf,
+)
 from src.ui.state_bridge import (  # noqa: E402
     ProjectInspection,
     advance_completed_phase,
@@ -545,10 +549,10 @@ def render_active_hitl_gate(
         render_phase3_review_analytics(info)
         _render_dual_mode_hitl_markdown_gate(
             info=info,
-            gate_title="HITL Checkpoint 4 — Final Proposal Approval & Overleaf LaTeX Export",
-            gate_subtitle="Review the 3-round committee progression and proposal_final.md, then approve to generate proposal.tex & proposal_overleaf_bundle.zip.",
+            gate_title="HITL Checkpoint 4 — Final Proposal Approval & Document Export",
+            gate_subtitle="Review the 3-round committee progression and proposal_final.md, then approve to export Word (.docx), Google Docs, PDF (.pdf), & Overleaf LaTeX (.zip).",
             markdown_filename="proposal_final.md",
-            approve_button_label="Approve & Export Overleaf LaTeX Bundle (Agent 6a)",
+            approve_button_label="Approve & Export Word, PDF & Overleaf Bundle (Agent 6a)",
             feedback_placeholder="e.g., Emphasize open-source policy toolkit adoption in the Executive Summary...",
             llm_resolver=llm_resolver,
             workspace_dir=workspace_dir,
@@ -561,9 +565,9 @@ def render_active_hitl_gate(
         _render_dual_mode_hitl_markdown_gate(
             info=info,
             gate_title="HITL Checkpoint 5 — Approve IMRaD Journal Manuscript",
-            gate_subtitle="Review or directly edit manuscript_imrad.md before exporting manuscript.tex & manuscript_overleaf_bundle.zip.",
+            gate_subtitle="Review or directly edit manuscript_imrad.md before exporting manuscript.docx, manuscript.pdf, manuscript.tex & Overleaf ZIP.",
             markdown_filename="manuscript_imrad.md",
-            approve_button_label="Approve & Export IMRaD Overleaf Bundle (Agent 6b)",
+            approve_button_label="Approve & Export IMRaD Word, PDF & Overleaf Bundle (Agent 6b)",
             feedback_placeholder="e.g., Expand subgroup heterogeneity discussion in Section 4...",
             use_phase4=True,
             llm_resolver=llm_resolver,
@@ -651,38 +655,81 @@ def render_export_and_artifact_hub(
 ) -> None:
     """Render completed deliverables, draft version switcher, figure gallery, .tex preview, & Step 4 card."""
     pdir = info.project_dir
+    docx_mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
-    dl_items: list[tuple[str, Path, str]] = []
+    # Backfill Word/PDF automatically for older completed workspace runs (<0.3s pure Python, no LLM)
+    if (pdir / "proposal.tex").exists() and (
+        not (pdir / "proposal.docx").exists() or not (pdir / "proposal.pdf").exists()
+    ):
+        try:
+            export_proposal_docx_and_pdf(
+                pdir, overwrite_pdf=not (pdir / "proposal.pdf").exists()
+            )
+        except Exception:
+            pass
+
+    if (pdir / "manuscript.tex").exists() and (pdir / "manuscript_imrad.json").exists() and (
+        not (pdir / "manuscript.docx").exists() or not (pdir / "manuscript.pdf").exists()
+    ):
+        try:
+            export_manuscript_docx_and_pdf(
+                pdir, overwrite_pdf=not (pdir / "manuscript.pdf").exists()
+            )
+        except Exception:
+            pass
+
+    prop_items: list[tuple[str, Path, str]] = []
+    if (pdir / "proposal.docx").exists():
+        prop_items.append(("📝 Word / Google Docs (.docx)", pdir / "proposal.docx", docx_mime))
+    if (pdir / "proposal.pdf").exists():
+        prop_items.append(("📕 Proposal PDF (.pdf)", pdir / "proposal.pdf", "application/pdf"))
     if (pdir / "proposal_overleaf_bundle.zip").exists():
-        dl_items.append(
-            ("📦 Proposal Overleaf Bundle (.zip)", pdir / "proposal_overleaf_bundle.zip", "application/zip")
+        prop_items.append(
+            ("📦 Overleaf Bundle (.zip)", pdir / "proposal_overleaf_bundle.zip", "application/zip")
         )
     if (pdir / "proposal.tex").exists():
-        dl_items.append(("📄 proposal.tex", pdir / "proposal.tex", "application/x-tex"))
-    if (pdir / "proposal.pdf").exists():
-        dl_items.append(("📕 proposal.pdf", pdir / "proposal.pdf", "application/pdf"))
+        prop_items.append(("📄 proposal.tex", pdir / "proposal.tex", "application/x-tex"))
+
+    ms_items: list[tuple[str, Path, str]] = []
+    if (pdir / "manuscript.docx").exists():
+        ms_items.append(("📝 IMRaD Word / GDocs (.docx)", pdir / "manuscript.docx", docx_mime))
+    if (pdir / "manuscript.pdf").exists():
+        ms_items.append(("📕 IMRaD PDF (.pdf)", pdir / "manuscript.pdf", "application/pdf"))
     if (pdir / "manuscript_overleaf_bundle.zip").exists():
-        dl_items.append(
-            ("📦 IMRaD Manuscript Bundle (.zip)", pdir / "manuscript_overleaf_bundle.zip", "application/zip")
+        ms_items.append(
+            ("📦 IMRaD Overleaf (.zip)", pdir / "manuscript_overleaf_bundle.zip", "application/zip")
         )
     if (pdir / "manuscript.tex").exists():
-        dl_items.append(("📄 manuscript.tex", pdir / "manuscript.tex", "application/x-tex"))
-    if (pdir / "manuscript.pdf").exists():
-        dl_items.append(("📕 manuscript.pdf", pdir / "manuscript.pdf", "application/pdf"))
+        ms_items.append(("📄 manuscript.tex", pdir / "manuscript.tex", "application/x-tex"))
 
-    if dl_items:
-        st.subheader("1-Click Overleaf & LaTeX Downloads")
-        dcols = st.columns(len(dl_items))
-        for col, (lbl, path, mime) in zip(dcols, dl_items):
-            with col:
-                st.download_button(
-                    label=lbl,
-                    data=path.read_bytes(),
-                    file_name=path.name,
-                    mime=mime,
-                    width="stretch",
-                    key=f"hub_dl_{info.project_id}_{path.name}",
-                )
+    if prop_items or ms_items:
+        st.subheader("1-Click Proposal & Manuscript Downloads (Word, Google Docs, PDF & Overleaf)")
+        if prop_items:
+            st.caption("**Final Grant Proposal** — Tip: upload `proposal.docx` to [Google Docs (`docs.new`)](https://docs.new) or Google Drive for 1-click live editing.")
+            dcols = st.columns(len(prop_items))
+            for col, (lbl, path, mime) in zip(dcols, prop_items):
+                with col:
+                    st.download_button(
+                        label=lbl,
+                        data=path.read_bytes(),
+                        file_name=path.name,
+                        mime=mime,
+                        width="stretch",
+                        key=f"hub_dl_{info.project_id}_{path.name}",
+                    )
+        if ms_items:
+            st.caption("**Phase 4 IMRaD Journal Manuscript**")
+            mcols = st.columns(len(ms_items))
+            for col, (lbl, path, mime) in zip(mcols, ms_items):
+                with col:
+                    st.download_button(
+                        label=lbl,
+                        data=path.read_bytes(),
+                        file_name=path.name,
+                        mime=mime,
+                        width="stretch",
+                        key=f"hub_dl_ms_{info.project_id}_{path.name}",
+                    )
 
     if info.active_checkpoint is None:
         if info.has_phase1_files and not info.has_phase2_files:
