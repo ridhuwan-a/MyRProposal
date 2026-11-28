@@ -822,6 +822,16 @@ def load_phase3_workspace_state(
     return state
 
 
+def _open_wal_sqlite_connection(db_path: Path) -> sqlite3.Connection:
+    """Open a concurrency-safe SQLite connection with WAL mode and 30s busy timeout."""
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(db_path), check_same_thread=False, timeout=30.0)
+    conn.execute("PRAGMA journal_mode=WAL;")
+    conn.execute("PRAGMA synchronous=NORMAL;")
+    conn.execute("PRAGMA busy_timeout=30000;")
+    return conn
+
+
 def build_graph(
     checkpointer: Optional[Any] = None,
     *,
@@ -843,8 +853,7 @@ def build_graph(
 
     if checkpointer is None:
         resolved_db = Path(db_path) if db_path is not None else get_checkpoint_db_path()
-        resolved_db.parent.mkdir(parents=True, exist_ok=True)
-        conn = sqlite3.connect(str(resolved_db), check_same_thread=False)
+        conn = _open_wal_sqlite_connection(resolved_db)
         checkpointer = SqliteSaver(conn)
         checkpointer.setup()
 
@@ -1052,10 +1061,11 @@ def open_graph(
     stop_after_phase1: bool = False,
     compile_pdf: bool = True,
 ) -> Iterator[Any]:
-    """Context manager opening `SqliteSaver` (`workspace/checkpoints.db`) for Phases 1-4."""
+    """Context manager opening `SqliteSaver` in WAL mode with 30s timeout for Phases 1-4."""
     resolved_db = Path(db_path) if db_path is not None else get_checkpoint_db_path()
-    resolved_db.parent.mkdir(parents=True, exist_ok=True)
-    with SqliteSaver.from_conn_string(str(resolved_db)) as saver:
+    conn = _open_wal_sqlite_connection(resolved_db)
+    try:
+        saver = SqliteSaver(conn)
         saver.setup()
         yield build_graph(
             checkpointer=saver,
@@ -1065,6 +1075,8 @@ def open_graph(
             stop_after_phase1=stop_after_phase1,
             compile_pdf=compile_pdf,
         )
+    finally:
+        conn.close()
 
 
 def build_phase1_graph(

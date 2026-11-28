@@ -1,4 +1,4 @@
-"""Bridge between Streamlit UI, LangGraph SqliteSaver (`checkpoints.db`), & `workspace/<project_id>/`."""
+"""Bridge between Streamlit UI, per-project LangGraph `SqliteSaver`, & `workspace/<project_id>/`."""
 
 from __future__ import annotations
 
@@ -7,13 +7,17 @@ import json
 import re
 from contextlib import redirect_stdout
 from dataclasses import dataclass, field
-from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Optional
 
 from langgraph.types import Command
 
-from src.config import get_checkpoint_db_path, get_project_workspace, get_workspace_root
+from src.config import (
+    get_checkpoint_db_path,
+    get_project_checkpoint_db_path,
+    get_project_workspace,
+    get_workspace_root,
+)
 from src.graph import (
     load_phase1_workspace_state,
     load_phase2_workspace_state,
@@ -22,6 +26,7 @@ from src.graph import (
 )
 from src.state import GraphState
 from src.tools.pdf_parser import extract_text_from_pdf
+from src.ui_helpers import generate_secret_project_id, sanitize_project_id
 
 # Optional test hook so Streamlit AppTest reruns use an injected offline graph opener
 DEFAULT_GRAPH_OPENER: Optional[Callable[..., Any]] = None
@@ -29,13 +34,17 @@ DEFAULT_GRAPH_OPENER: Optional[Callable[..., Any]] = None
 
 def _resolve_db_path(
     *,
+    project_id: Optional[str] = None,
     db_path: Optional[str | Path] = None,
     workspace_dir: Optional[str | Path] = None,
 ) -> Path:
+    """Resolve per-project `workspace/<project_id>/checkpoints.db` to avoid multi-user SQLite locks."""
     if db_path is not None:
         p = Path(db_path)
         p.parent.mkdir(parents=True, exist_ok=True)
         return p
+    if project_id:
+        return get_project_checkpoint_db_path(project_id, workspace_dir=workspace_dir)
     if workspace_dir is not None:
         ws = get_workspace_root(workspace_dir)
         return ws / "checkpoints.db"
@@ -75,11 +84,8 @@ class ProjectInspection:
 
 
 def make_project_id(domain: str, pdf_filename: str) -> str:
-    """Generate a clean `<slug>_YYYYMMDD_HHMMSS` project ID."""
-    base = domain.strip() or Path(pdf_filename).stem or "grant_project"
-    slug = re.sub(r"[^a-z0-9]+", "_", base.lower()).strip("_")[:30].rstrip("_") or "grant_project"
-    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-    return f"{slug}_{ts}"
+    """Generate a clean `<slug>-<6char_token>` project ID."""
+    return generate_secret_project_id(domain, pdf_filename)
 
 
 def save_uploaded_grant_pdf(
@@ -175,8 +181,11 @@ def inspect_project(
     graph_opener: Optional[Callable[..., Any]] = None,
 ) -> ProjectInspection:
     """Inspect a project's live HITL state and workspace artifacts."""
-    proj_dir = get_project_workspace(project_id, workspace_dir=workspace_dir)
-    resolved_db = _resolve_db_path(db_path=db_path, workspace_dir=workspace_dir)
+    safe_id = sanitize_project_id(project_id)
+    proj_dir = get_project_workspace(safe_id, workspace_dir=workspace_dir)
+    resolved_db = _resolve_db_path(
+        project_id=safe_id, db_path=db_path, workspace_dir=workspace_dir
+    )
 
     active_ckpt: Optional[str] = None
     intr_payload: dict[str, Any] = {}
@@ -187,7 +196,7 @@ def inspect_project(
             with _open_configured_graph(
                 db_path=resolved_db, max_phase=4, graph_opener=graph_opener
             ) as graph:
-                snap = graph.get_state({"configurable": {"thread_id": project_id}})
+                snap = graph.get_state({"configurable": {"thread_id": safe_id}})
                 if snap and snap.values:
                     values = dict(snap.values)
                 if snap and snap.next:
@@ -232,7 +241,7 @@ def inspect_project(
     last_mod = max(mtimes) if mtimes else proj_dir.stat().st_mtime
 
     return ProjectInspection(
-        project_id=project_id,
+        project_id=safe_id,
         project_dir=proj_dir,
         badge=badge,
         wizard_step=step,
@@ -250,26 +259,42 @@ def inspect_project(
 
 def list_workspace_projects(
     *,
+    allowed_project_ids: Optional[list[str]] = None,
     workspace_dir: Optional[str | Path] = None,
     db_path: Optional[str | Path] = None,
     graph_opener: Optional[Callable[..., Any]] = None,
 ) -> list[ProjectInspection]:
-    """List all non-empty project directories in `<workspace_dir>/`, newest first."""
+    """List non-empty projects. When `allowed_project_ids` is set, strictly filters to those IDs."""
     ws_root = get_workspace_root(workspace_dir)
     inspections: list[ProjectInspection] = []
-    for child in ws_root.iterdir():
-        if not child.is_dir() or child.name.startswith(".") or child.name == "sessions":
-            continue
-        if not any(child.iterdir()):
-            continue
-        inspections.append(
-            inspect_project(
-                child.name,
-                workspace_dir=ws_root,
-                db_path=db_path,
-                graph_opener=graph_opener,
+
+    if allowed_project_ids is not None:
+        for pid in dict.fromkeys(allowed_project_ids):
+            safe_id = sanitize_project_id(pid)
+            pdir = ws_root / safe_id
+            if pdir.is_dir() and any(pdir.iterdir()):
+                inspections.append(
+                    inspect_project(
+                        safe_id,
+                        workspace_dir=ws_root,
+                        db_path=db_path,
+                        graph_opener=graph_opener,
+                    )
+                )
+    else:
+        for child in ws_root.iterdir():
+            if not child.is_dir() or child.name.startswith(".") or child.name == "sessions":
+                continue
+            if not any(child.iterdir()):
+                continue
+            inspections.append(
+                inspect_project(
+                    child.name,
+                    workspace_dir=ws_root,
+                    db_path=db_path,
+                    graph_opener=graph_opener,
+                )
             )
-        )
 
     inspections.sort(key=lambda item: item.last_modified, reverse=True)
     return inspections
@@ -298,12 +323,14 @@ def run_new_project_until_pause(
     graph_opener: Optional[Callable[..., Any]] = None,
 ) -> str:
     """Start a new Phase 1->3 grant project and run until the first HITL pause."""
-    resolved_db = _resolve_db_path(db_path=db_path, workspace_dir=workspace_dir)
     state_copy: GraphState = dict(initial_state)  # type: ignore[assignment]
     if workspace_dir is not None and not state_copy.get("workspace_dir"):
         state_copy["workspace_dir"] = str(get_workspace_root(workspace_dir))
 
     project_id = state_copy["project_id"]
+    resolved_db = _resolve_db_path(
+        project_id=project_id, db_path=db_path, workspace_dir=workspace_dir
+    )
     config = {"configurable": {"thread_id": project_id}}
 
     buf = io.StringIO()
@@ -329,7 +356,9 @@ def resume_project_checkpoint(
     graph_opener: Optional[Callable[..., Any]] = None,
 ) -> str:
     """Resume an active HITL `interrupt()` checkpoint via `Command(resume=...)`."""
-    resolved_db = _resolve_db_path(db_path=db_path, workspace_dir=workspace_dir)
+    resolved_db = _resolve_db_path(
+        project_id=project_id, db_path=db_path, workspace_dir=workspace_dir
+    )
     config = {"configurable": {"thread_id": project_id}}
 
     buf = io.StringIO()
@@ -356,7 +385,9 @@ def advance_completed_phase(
     graph_opener: Optional[Callable[..., Any]] = None,
 ) -> str:
     """Advance a disk/checkpoint-completed Phase 1, 2, or 3 project into Phase 2, 3, or 4."""
-    resolved_db = _resolve_db_path(db_path=db_path, workspace_dir=workspace_dir)
+    resolved_db = _resolve_db_path(
+        project_id=project_id, db_path=db_path, workspace_dir=workspace_dir
+    )
     config = {"configurable": {"thread_id": project_id}}
 
     buf = io.StringIO()

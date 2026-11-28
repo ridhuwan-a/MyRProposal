@@ -214,28 +214,30 @@ def render_score_progression_chart(review_history: list[dict[str, Any]]) -> None
     scores = [float(item.get("overall_weighted_score", 0.0)) for item in review_history]
 
     fig, ax = plt.subplots(figsize=(7.2, 2.7), dpi=180)
-    ax.plot(rounds, scores, marker="o", markersize=8, linewidth=2.4, color="#1F4E79")
-    ax.fill_between(range(len(rounds)), scores, color="#2E75B6", alpha=0.10)
-    for idx, sc in enumerate(scores):
-        ax.annotate(
-            f"{sc:.2f}/100",
-            (idx, sc),
-            textcoords="offset points",
-            xytext=(0, 9),
-            ha="center",
-            fontsize=9,
-            fontweight="bold",
-            color="#0F172A",
-        )
-    low_y = max(0.0, min(scores) - 12.0)
-    ax.set_ylim(low_y, 105.0)
-    ax.set_ylabel("Weighted Score (/100)", fontsize=9, fontweight="bold", color="#1E293B")
-    ax.grid(axis="y", linestyle="--", alpha=0.45, color="#CBD5E1")
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
-    fig.tight_layout()
-    st.pyplot(fig, width="stretch")
-    plt.close(fig)
+    try:
+        ax.plot(rounds, scores, marker="o", markersize=8, linewidth=2.4, color="#1F4E79")
+        ax.fill_between(range(len(rounds)), scores, color="#2E75B6", alpha=0.10)
+        for idx, sc in enumerate(scores):
+            ax.annotate(
+                f"{sc:.2f}/100",
+                (idx, sc),
+                textcoords="offset points",
+                xytext=(0, 9),
+                ha="center",
+                fontsize=9,
+                fontweight="bold",
+                color="#0F172A",
+            )
+        low_y = max(0.0, min(scores) - 12.0)
+        ax.set_ylim(low_y, 105.0)
+        ax.set_ylabel("Weighted Score (/100)", fontsize=9, fontweight="bold", color="#1E293B")
+        ax.grid(axis="y", linestyle="--", alpha=0.45, color="#CBD5E1")
+        ax.spines["top"].set_visible(False)
+        ax.spines["right"].set_visible(False)
+        fig.tight_layout()
+        st.pyplot(fig, width="stretch")
+    finally:
+        plt.close(fig)
 
 
 def render_figures_gallery(
@@ -378,20 +380,26 @@ def _render_dual_mode_hitl_markdown_gate(
                     workspace_dir=workspace_dir,
                 )
             latest_disk_md = _read_text_safe(md_path)
-            with st.status("Advancing pipeline...", expanded=True) as status:
-                logs = resume_project_checkpoint(
-                    info.project_id,
-                    {"approved": True, "edited_markdown": latest_disk_md},
-                    use_phase4=use_phase4,
-                    llm=resolved_llm,
-                    workspace_dir=workspace_dir,
-                    db_path=db_path,
-                    graph_opener=graph_opener,
+            try:
+                with st.status("Advancing pipeline...", expanded=True) as status:
+                    logs = resume_project_checkpoint(
+                        info.project_id,
+                        {"approved": True, "edited_markdown": latest_disk_md},
+                        use_phase4=use_phase4,
+                        llm=resolved_llm,
+                        workspace_dir=workspace_dir,
+                        db_path=db_path,
+                        graph_opener=graph_opener,
+                    )
+                    if logs.strip():
+                        st.code(logs, language="text")
+                    status.update(label="Completed stage transition!", state="complete")
+                st.rerun()
+            except Exception as exc:
+                st.error(
+                    f"Pipeline error ({type(exc).__name__}): {exc}. "
+                    "Please check your API key, quota/rate limit, or selected model and try again."
                 )
-                if logs.strip():
-                    st.code(logs, language="text")
-                status.update(label="Completed stage transition!", state="complete")
-            st.rerun()
 
     with col_refine:
         feedback_txt = st.text_area(
@@ -419,24 +427,27 @@ def _render_dual_mode_hitl_markdown_gate(
                         workspace_dir=workspace_dir,
                     )
                 latest_disk_md = _read_text_safe(md_path)
-                with st.status("Refining artifact based on your feedback...", expanded=True) as status:
-                    logs = resume_project_checkpoint(
-                        info.project_id,
-                        {
-                            "approved": False,
-                            "feedback": feedback_txt.strip(),
-                            "edited_markdown": latest_disk_md,
-                        },
-                        use_phase4=use_phase4,
-                        llm=resolved_llm,
-                        workspace_dir=workspace_dir,
-                        db_path=db_path,
-                        graph_opener=graph_opener,
-                    )
-                    if logs.strip():
-                        st.code(logs, language="text")
-                    status.update(label="Refinement complete!", state="complete")
-                st.rerun()
+                try:
+                    with st.status("Refining artifact based on your feedback...", expanded=True) as status:
+                        logs = resume_project_checkpoint(
+                            info.project_id,
+                            {
+                                "approved": False,
+                                "feedback": feedback_txt.strip(),
+                                "edited_markdown": latest_disk_md,
+                            },
+                            use_phase4=use_phase4,
+                            llm=resolved_llm,
+                            workspace_dir=workspace_dir,
+                            db_path=db_path,
+                            graph_opener=graph_opener,
+                        )
+                        if logs.strip():
+                            st.code(logs, language="text")
+                        status.update(label="Refinement complete!", state="complete")
+                    st.rerun()
+                except Exception as exc:
+                    st.error(f"Refinement failed ({type(exc).__name__}): {exc}")
 
 
 def render_active_hitl_gate(
@@ -522,22 +533,25 @@ def render_active_hitl_gate(
                     if mod_text.strip()
                     else choice_idx
                 )
-            with st.status(
-                "Running Agent 2 (Semantic Scholar -> OpenAlex 2-Strike Router & Gap Synthesis)...",
-                expanded=True,
-            ) as status:
-                logs = resume_project_checkpoint(
-                    info.project_id,
-                    resume_val,
-                    llm=resolved_llm,
-                    workspace_dir=workspace_dir,
-                    db_path=db_path,
-                    graph_opener=graph_opener,
-                )
-                if logs.strip():
-                    st.code(logs, language="text")
-                status.update(label="Literature & Gap Synthesis ready!", state="complete")
-            st.rerun()
+            try:
+                with st.status(
+                    "Running Agent 2 (Semantic Scholar -> OpenAlex 2-Strike Router & Gap Synthesis)...",
+                    expanded=True,
+                ) as status:
+                    logs = resume_project_checkpoint(
+                        info.project_id,
+                        resume_val,
+                        llm=resolved_llm,
+                        workspace_dir=workspace_dir,
+                        db_path=db_path,
+                        graph_opener=graph_opener,
+                    )
+                    if logs.strip():
+                        st.code(logs, language="text")
+                    status.update(label="Literature & Gap Synthesis ready!", state="complete")
+                st.rerun()
+            except Exception as exc:
+                st.error(f"Literature & Gap Search failed ({type(exc).__name__}): {exc}")
 
     elif ckpt == "hitl_approve_gap":
         bib_count = _count_bib_entries(info.project_dir / "references.bib")

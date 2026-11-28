@@ -1,4 +1,4 @@
-"""Configuration loader and multi-provider LLM initializer (Google Gemini, DeepSeek, Qwen, OpenAI, Anthropic)."""
+"""Configuration loader (`os.getenv` -> `st.secrets` fallback) and multi-provider LLM factory."""
 
 from __future__ import annotations
 
@@ -16,6 +16,8 @@ load_dotenv(ENV_FILE_PATH)
 
 DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
 DEFAULT_GEMINI_TEMPERATURE = 0.2
+DEFAULT_LLM_TIMEOUT_SECONDS = 120.0
+DEFAULT_LLM_MAX_RETRIES = 2
 
 # Curated multi-provider model catalog surfaced in the Streamlit sidebar
 CUSTOM_MODEL_SENTINEL = "Custom Model ID..."
@@ -102,9 +104,6 @@ PROVIDER_MODEL_CATALOG: dict[str, list[str]] = {
     ],
 }
 
-# Literature search 2-strike fallback configuration:
-# Attempt Semantic Scholar up to 2 times per query; on HTTP 429/5xx, timeout,
-# network error, or 0 valid papers with abstracts, automatically switch to OpenAlex.
 SEMANTIC_SCHOLAR_MAX_ATTEMPTS = 2
 
 _PLACEHOLDER_KEYS = {
@@ -117,30 +116,64 @@ _PLACEHOLDER_KEYS = {
 }
 
 
+def get_setting(name: str, default: str = "") -> str:
+    """Read a setting from `os.getenv(name)` first, falling back cleanly to `st.secrets`."""
+    env_val = os.getenv(name)
+    if env_val is not None and str(env_val).strip():
+        return str(env_val).strip()
+
+    try:
+        import streamlit as st
+
+        secrets = getattr(st, "secrets", None)
+        if secrets is not None and name in secrets:
+            sec_val = secrets[name]
+            if sec_val is not None and str(sec_val).strip():
+                return str(sec_val).strip()
+    except Exception:
+        pass
+
+    return default
+
+
 def has_local_env_key(provider: str = "gemini") -> bool:
-    """Return True if a valid non-placeholder API key for `provider` exists in the local environment."""
+    """Return True if a valid non-placeholder API key for `provider` exists in env or secrets."""
     p = provider.strip().lower()
     if p == "gemini":
-        raw = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+        raw = get_setting("GEMINI_API_KEY") or get_setting("GOOGLE_API_KEY")
     elif p == "deepseek":
-        raw = (os.getenv("DEEPSEEK_API_KEY") or "").strip()
+        raw = get_setting("DEEPSEEK_API_KEY")
     elif p == "qwen":
-        raw = (os.getenv("DASHSCOPE_API_KEY") or os.getenv("QWEN_API_KEY") or "").strip()
+        raw = get_setting("DASHSCOPE_API_KEY") or get_setting("QWEN_API_KEY")
     elif p == "openai":
-        raw = (os.getenv("OPENAI_API_KEY") or "").strip()
+        raw = get_setting("OPENAI_API_KEY")
     elif p == "anthropic":
-        raw = (os.getenv("ANTHROPIC_API_KEY") or "").strip()
+        raw = get_setting("ANTHROPIC_API_KEY")
     else:
         return False
     return raw not in _PLACEHOLDER_KEYS
 
 
-def fetch_google_gemini_models(api_key: Optional[str] = None) -> list[str]:
-    """Query Google Generative Language API (`/v1beta/models`) for all `generateContent` Gemini models.
+def get_app_invite_code() -> Optional[str]:
+    """Return configured `APP_INVITE_CODE` (from env or `st.secrets`) if set."""
+    code = get_setting("APP_INVITE_CODE")
+    return code or None
 
-    Merges live API models with `PROVIDER_MODEL_CATALOG['gemini']` while keeping
-    `gemini-3.8-flash` first as the default and `Custom Model ID...` last.
-    """
+
+def get_admin_passcode() -> Optional[str]:
+    """Return configured `ADMIN_PASSCODE` (from env or `st.secrets`) if set."""
+    code = get_setting("ADMIN_PASSCODE")
+    return code or None
+
+
+def get_contact_email() -> Optional[str]:
+    """Return configured `CONTACT_EMAIL` (from env or `st.secrets`) for polite API User-Agent headers."""
+    email = get_setting("CONTACT_EMAIL")
+    return email or None
+
+
+def fetch_google_gemini_models(api_key: Optional[str] = None) -> list[str]:
+    """Query Google Generative Language API (`/v1beta/models`) for all `generateContent` Gemini models."""
     resolved_key = (api_key or "").strip()
     if not resolved_key:
         try:
@@ -179,37 +212,37 @@ def fetch_google_gemini_models(api_key: Optional[str] = None) -> list[str]:
 
 def is_shared_cloud_mode() -> bool:
     """Detect whether the app is running as a shared cloud deployment vs local owner laptop."""
-    mode = (os.getenv("APP_MODE") or "").strip().lower()
+    mode = get_setting("APP_MODE").lower()
     if mode == "cloud":
         return True
     if mode == "local":
         return False
-    if os.getenv("IS_STREAMLIT_CLOUD") or Path("/mount/src").exists():
+    if get_setting("IS_STREAMLIT_CLOUD") or Path("/mount/src").exists():
         return True
-    if not ENV_FILE_PATH.exists() and not os.getenv("WORKSPACE_DIR"):
+    if not ENV_FILE_PATH.exists() and not get_setting("WORKSPACE_DIR"):
         return True
     return False
 
 
 def get_gemini_api_key() -> str:
-    """Return the configured Gemini API key or raise a descriptive ValueError."""
-    api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+    """Return the configured Gemini API key (`os.getenv` -> `st.secrets`) or raise ValueError."""
+    api_key = get_setting("GEMINI_API_KEY") or get_setting("GOOGLE_API_KEY")
     if api_key in _PLACEHOLDER_KEYS:
         raise ValueError(
             "GEMINI_API_KEY is missing or still set to the placeholder value. "
-            "Please enter your API key in the Streamlit sidebar (or configure .env locally)."
+            "Please enter your own API key (or Invite Code) in the Streamlit sidebar."
         )
     return api_key
 
 
 def get_gemini_model_name() -> str:
     """Return the configured Gemini model name (defaults to gemini-3.8-flash)."""
-    return (os.getenv("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL).strip()
+    return get_setting("GEMINI_MODEL", DEFAULT_GEMINI_MODEL) or DEFAULT_GEMINI_MODEL
 
 
 def get_gemini_temperature() -> float:
     """Return the configured generation temperature."""
-    raw = (os.getenv("GEMINI_TEMPERATURE") or "").strip()
+    raw = get_setting("GEMINI_TEMPERATURE")
     if not raw:
         return DEFAULT_GEMINI_TEMPERATURE
     try:
@@ -220,13 +253,13 @@ def get_gemini_temperature() -> float:
 
 def get_semantic_scholar_api_key() -> Optional[str]:
     """Return the optional Semantic Scholar API key if configured."""
-    key = (os.getenv("SEMANTIC_SCHOLAR_API_KEY") or "").strip()
+    key = get_setting("SEMANTIC_SCHOLAR_API_KEY")
     return key or None
 
 
 def get_openalex_api_key() -> Optional[str]:
-    """Return the optional OpenAlex API key if non-empty in .env."""
-    key = (os.getenv("OPENALEX_API_KEY") or "").strip()
+    """Return the optional OpenAlex API key if configured."""
+    key = get_setting("OPENALEX_API_KEY")
     return key or None
 
 
@@ -235,7 +268,7 @@ def get_workspace_root(override_dir: Optional[str | Path] = None) -> Path:
     if override_dir:
         path = Path(override_dir)
     else:
-        raw = (os.getenv("WORKSPACE_DIR") or "workspace").strip()
+        raw = get_setting("WORKSPACE_DIR", "workspace") or "workspace"
         path = Path(raw)
     if not path.is_absolute():
         path = PROJECT_ROOT / path
@@ -246,16 +279,23 @@ def get_workspace_root(override_dir: Optional[str | Path] = None) -> Path:
 def get_project_workspace(
     project_id: str, workspace_dir: Optional[str | Path] = None
 ) -> Path:
-    """Resolve and create workspace/<project_id>/ directory."""
+    """Resolve and create `workspace/<project_id>/` directory safely."""
     safe_id = project_id.strip() or "default_project"
     project_dir = get_workspace_root(workspace_dir) / safe_id
     project_dir.mkdir(parents=True, exist_ok=True)
     return project_dir
 
 
+def get_project_checkpoint_db_path(
+    project_id: str, workspace_dir: Optional[str | Path] = None
+) -> Path:
+    """Return per-project SQLite checkpoint DB path (`workspace/<project_id>/checkpoints.db`)."""
+    return get_project_workspace(project_id, workspace_dir=workspace_dir) / "checkpoints.db"
+
+
 def get_checkpoint_db_path() -> Path:
-    """Resolve the SQLite checkpoint file path and ensure its parent directory exists."""
-    raw = (os.getenv("CHECKPOINT_DB_PATH") or "workspace/checkpoints.db").strip()
+    """Resolve the fallback/CLI SQLite checkpoint file path and ensure its parent directory exists."""
+    raw = get_setting("CHECKPOINT_DB_PATH", "workspace/checkpoints.db") or "workspace/checkpoints.db"
     path = Path(raw)
     if not path.is_absolute():
         path = PROJECT_ROOT / path
@@ -264,12 +304,7 @@ def get_checkpoint_db_path() -> Path:
 
 
 class _OpenAIFunctionCallingAdapter:
-    """Thin adapter around `ChatOpenAI` defaulting `with_structured_output` to `function_calling`.
-
-    OpenAI's strict `json_schema` mode rejects Pydantic models containing optional defaults,
-    and OpenAI-compatible endpoints (DeepSeek, Qwen DashScope) rely on standard `function_calling`
-    tool schemas for Pydantic v2 structured output.
-    """
+    """Thin adapter around `ChatOpenAI` defaulting `with_structured_output` to `function_calling`."""
 
     def __init__(self, inner: Any) -> None:
         self._inner = inner
@@ -289,6 +324,8 @@ def create_llm(
     api_key: Optional[str] = None,
     temperature: Optional[float] = None,
     base_url: Optional[str] = None,
+    timeout: float = DEFAULT_LLM_TIMEOUT_SECONDS,
+    max_retries: int = DEFAULT_LLM_MAX_RETRIES,
     **kwargs: Any,
 ) -> Any:
     """Create an isolated LLM client for `gemini`, `deepseek`, `qwen`, `openai`, or `anthropic`."""
@@ -303,13 +340,15 @@ def create_llm(
             model=final_model,
             google_api_key=final_key,
             temperature=resolved_temp,
+            timeout=timeout,
+            max_retries=max_retries,
             **kwargs,
         )
 
     if norm_provider == "deepseek":
         from langchain_openai import ChatOpenAI
 
-        final_key = clean_key or (os.getenv("DEEPSEEK_API_KEY") or "").strip()
+        final_key = clean_key or get_setting("DEEPSEEK_API_KEY")
         if final_key in _PLACEHOLDER_KEYS:
             raise ValueError(
                 "DeepSeek API key is missing. Please enter your DeepSeek API key (`sk-...`) in the sidebar."
@@ -320,6 +359,8 @@ def create_llm(
             api_key=final_key,  # type: ignore[arg-type]
             base_url=(base_url or DEEPSEEK_BASE_URL).strip(),
             temperature=resolved_temp,
+            timeout=timeout,
+            max_retries=max_retries,
             **kwargs,
         )
         return _OpenAIFunctionCallingAdapter(chat)
@@ -329,7 +370,8 @@ def create_llm(
 
         final_key = (
             clean_key
-            or (os.getenv("DASHSCOPE_API_KEY") or os.getenv("QWEN_API_KEY") or "").strip()
+            or get_setting("DASHSCOPE_API_KEY")
+            or get_setting("QWEN_API_KEY")
         )
         if final_key in _PLACEHOLDER_KEYS:
             raise ValueError(
@@ -337,13 +379,15 @@ def create_llm(
             )
         final_model = (model or "").strip() or "qwen-max"
         resolved_base = (
-            (base_url or os.getenv("QWEN_BASE_URL") or DEFAULT_QWEN_BASE_URL).strip()
+            (base_url or get_setting("QWEN_BASE_URL") or DEFAULT_QWEN_BASE_URL).strip()
         )
         chat = ChatOpenAI(
             model=final_model,
             api_key=final_key,  # type: ignore[arg-type]
             base_url=resolved_base,
             temperature=resolved_temp,
+            timeout=timeout,
+            max_retries=max_retries,
             **kwargs,
         )
         return _OpenAIFunctionCallingAdapter(chat)
@@ -351,7 +395,7 @@ def create_llm(
     if norm_provider == "openai":
         from langchain_openai import ChatOpenAI
 
-        final_key = clean_key or (os.getenv("OPENAI_API_KEY") or "").strip()
+        final_key = clean_key or get_setting("OPENAI_API_KEY")
         if final_key in _PLACEHOLDER_KEYS:
             raise ValueError(
                 "OpenAI API key is missing. Please enter your OpenAI API key (`sk-...`) in the sidebar."
@@ -364,6 +408,8 @@ def create_llm(
             model=final_model,
             api_key=final_key,  # type: ignore[arg-type]
             temperature=resolved_temp,
+            timeout=timeout,
+            max_retries=max_retries,
             **oai_kwargs,
         )
         return _OpenAIFunctionCallingAdapter(chat)
@@ -371,7 +417,7 @@ def create_llm(
     if norm_provider == "anthropic":
         from langchain_anthropic import ChatAnthropic
 
-        final_key = clean_key or (os.getenv("ANTHROPIC_API_KEY") or "").strip()
+        final_key = clean_key or get_setting("ANTHROPIC_API_KEY")
         if final_key in _PLACEHOLDER_KEYS:
             raise ValueError(
                 "Anthropic API key is missing. Please enter your Anthropic API key (`sk-ant-...`) in the sidebar."
@@ -381,6 +427,8 @@ def create_llm(
             model_name=final_model,
             api_key=final_key,  # type: ignore[arg-type]
             temperature=resolved_temp,
+            timeout=timeout,
+            max_retries=max_retries,
             **kwargs,
         )
 

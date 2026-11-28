@@ -380,15 +380,16 @@ def test_cloud_mode_byok_enforcement_and_private_session_isolation(
     friend_a.run()
     assert not friend_a.exception
 
-    session_a_id = friend_a.session_state["browser_session_id"]
-    assert (ws / "sessions" / session_a_id / "friend_a_secret_proj" / "ideas.md").exists()
+    # Friend A's project is stored in its own per-project directory + per-project checkpoints.db
+    assert (ws / "friend_a_secret_proj" / "ideas.md").exists()
+    assert (ws / "friend_a_secret_proj" / "checkpoints.db").exists()
+    assert "friend_a_secret_proj" in friend_a.session_state["my_projects"]
     assert any(obj is not None and getattr(obj, "model_name", "") == "gpt-4.1-mini" for obj in captured_llms)
 
-    # 3. Friend B opens a brand-new browser tab -> gets a different session ID & CANNOT see Friend A's project or key
+    # 3. Friend B opens a brand-new browser tab -> CANNOT see Friend A's project or key in sidebar!
     friend_b = AppTest.from_file(PROJECT_ROOT / "app.py", default_timeout=30)
     friend_b.run()
     assert not friend_b.exception
-    session_b_id = friend_b.session_state["browser_session_id"]
-    assert session_b_id != session_a_id
+    assert friend_b.session_state["my_projects"] == []
     sidebar_button_labels = [b.label for b in friend_b.sidebar.button]
     assert not any("friend_a_secret_proj" in lbl for lbl in sidebar_button_labels)

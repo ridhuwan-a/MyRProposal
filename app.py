@@ -1,8 +1,7 @@
-"""Streamlit Dashboard for the Multi-Agent Academic Grant & Publication System (Phases 1-4)."""
+"""Streamlit Dashboard for Research Grant Proposal and Output Crafter (Phases 1-4)."""
 
 from __future__ import annotations
 
-import uuid
 from pathlib import Path
 from typing import Any, Callable, Optional
 
@@ -19,6 +18,7 @@ from src.config import (
     QWEN_REGION_ENDPOINTS,
     create_llm,
     fetch_google_gemini_models,
+    get_app_invite_code,
     get_workspace_root,
     has_local_env_key,
     is_shared_cloud_mode,
@@ -39,36 +39,43 @@ from src.ui.state_bridge import (
     save_uploaded_grant_pdf,
     save_uploaded_seed_pdfs,
 )
+from src.ui_helpers import (
+    cleanup_stale_workspaces,
+    export_workspace_backup_zip,
+    restore_workspace_backup_zip,
+    sanitize_project_id,
+)
 
 
-def _resolve_session_workspace_context() -> tuple[Optional[Path], Optional[Path], bool]:
-    """Return `(workspace_dir, db_path, cloud_mode)`.
-
-    - In **Local Laptop Mode** (`cloud_mode=False`), returns `(None, None, False)` so the app
-      uses full `workspace/` and `workspace/checkpoints.db` alongside `.env`.
-    - In **Shared Cloud Mode** (`cloud_mode=True`), isolates each browser tab into its own
-      `workspace/sessions/<browser_session_id>/` directory and private `checkpoints.db` so
-      friends never see or overwrite one another's projects.
-    """
-    cloud_mode = is_shared_cloud_mode()
+def _run_startup_cleanup_once(cloud_mode: bool) -> None:
+    """Clean abandoned `workspace/` folders older than 24h once per cloud server boot."""
     if not cloud_mode:
-        return None, None, False
+        return
+    if not st.session_state.get("_cleanup_checked"):
+        cleanup_stale_workspaces(max_age_hours=24.0)
+        st.session_state["_cleanup_checked"] = True
 
-    if "browser_session_id" not in st.session_state:
-        st.session_state["browser_session_id"] = uuid.uuid4().hex[:12]
 
-    session_id = st.session_state["browser_session_id"]
-    session_ws = get_workspace_root() / "sessions" / session_id
-    session_ws.mkdir(parents=True, exist_ok=True)
-    session_db = session_ws / "checkpoints.db"
-    return session_ws, session_db, True
+def _ensure_session_project_lists() -> list[str]:
+    """Initialize per-tab `st.session_state['my_projects']` for strict multi-user isolation."""
+    if "my_projects" not in st.session_state:
+        st.session_state["my_projects"] = []
+    if "selected_project_id" not in st.session_state:
+        st.session_state["selected_project_id"] = None
+    return st.session_state["my_projects"]
+
+
+def _register_session_project(project_id: str) -> None:
+    my_projs = _ensure_session_project_lists()
+    if project_id not in my_projs:
+        my_projs.insert(0, project_id)
+    st.session_state["selected_project_id"] = project_id
 
 
 def _render_sidebar_model_and_key_selector(cloud_mode: bool) -> Callable[[], Any]:
-    """Render the Bring-Your-Own-Key (BYOK) + Multi-Provider Model Selector in `st.sidebar`.
+    """Render BYOK + Invite Gate & Multi-Provider Model Selector in `st.sidebar`.
 
-    API keys are held strictly inside per-tab `st.session_state` (never written to disk or
-    `os.environ`) so concurrent users on a shared server cannot access each other's keys.
+    API keys are held strictly inside per-tab `st.session_state` (never logged or saved to disk).
     """
     provider_keys = list(PROVIDER_LABELS.keys())
 
@@ -129,57 +136,67 @@ def _render_sidebar_model_and_key_selector(cloud_mode: bool) -> Callable[[], Any
             f"{PROVIDER_LABELS[provider]} API Key",
             type="password",
             placeholder=key_placeholder,
-            help="Stored strictly in your current browser tab memory (`st.session_state`). Never saved to disk or shared with other users.",
+            help="Stored strictly in your current browser tab memory (`st.session_state`). Never saved to disk or shared.",
             key=f"ui_api_key_{provider}",
         )
 
-        local_has_key = (not cloud_mode) and has_local_env_key(provider)
+        configured_invite = get_app_invite_code()
+        invite_unlocked = False
+        if cloud_mode and configured_invite and not entered_key.strip():
+            invite_input = st.text_input(
+                "Or Enter Invite Code (Server Key)",
+                type="password",
+                placeholder="Invite code...",
+                key="ui_invite_code",
+            )
+            if invite_input.strip() and invite_input.strip() == configured_invite:
+                invite_unlocked = True
 
-        if provider == "gemini" and (entered_key.strip() or local_has_key):
+        local_has_key = (not cloud_mode) and has_local_env_key(provider)
+        server_has_key = invite_unlocked and has_local_env_key(provider)
+
+        if provider == "gemini" and (entered_key.strip() or local_has_key or server_has_key):
             if st.button(
                 "🔄 Fetch All Live Google Models",
                 width="stretch",
                 key="btn_refresh_google_models",
             ):
                 try:
-                    live_list = fetch_google_gemini_models(
-                        entered_key.strip() or None
-                    )
+                    live_list = fetch_google_gemini_models(entered_key.strip() or None)
                     st.session_state["live_gemini_models"] = live_list
                     st.toast(f"Loaded {len(live_list) - 1} Google Gemini models!")
                     st.rerun()
                 except Exception as exc:
-                    st.warning(f"Could not fetch live model list ({exc}). Using built-in Google catalog.")
+                    st.warning(f"Could not fetch live model list ({exc}). Using built-in catalog.")
 
         if entered_key.strip():
             st.caption(f"✅ Using your entered **{PROVIDER_LABELS[provider]}** key (`{resolved_model or 'custom'}`).")
+        elif invite_unlocked and server_has_key:
+            st.caption(f"✅ Invite Code accepted (`{resolved_model or 'custom'}`).")
         elif local_has_key:
             st.caption(f"✅ Using local `.env` key (`{resolved_model or 'custom'}`).")
         else:
             key_url = PROVIDER_KEY_URLS[provider]
             st.caption(
-                f"🔒 Enter your own **{PROVIDER_LABELS[provider]}** key above ([Get API Key]({key_url}))."
-            )
-
-        if cloud_mode:
-            st.info(
-                "🔒 **Private Browser Session:** Your API key & projects are visible only in this tab. Download your Word/PDF/Overleaf `.zip` before closing.",
+                f"🔒 Enter your own **{PROVIDER_LABELS[provider]}** key ([Get API Key]({key_url}))"
+                + (" or an Invite Code." if configured_invite else ".")
             )
 
     def _build_session_llm() -> Any:
-        # If an offline test injected DEFAULT_GRAPH_OPENER, allow mock LLM passthrough when no key is entered
         if (
             state_bridge.DEFAULT_GRAPH_OPENER is not None
             and not entered_key.strip()
             and not local_has_key
+            and not invite_unlocked
         ):
             return None
         if not resolved_model:
             raise ValueError("Please enter a valid Custom Model ID in the left sidebar.")
-        # In shared cloud mode, never fall back to server environment keys—require the user's own key
-        if cloud_mode and not entered_key.strip():
+        if cloud_mode and not entered_key.strip() and not invite_unlocked:
             raise ValueError(
-                f"Please enter your {PROVIDER_LABELS[provider]} API key in the left sidebar before running."
+                f"Please enter your own {PROVIDER_LABELS[provider]} API key"
+                + (" (or a valid Invite Code)" if configured_invite else "")
+                + " in the left sidebar before running."
             )
         return create_llm(
             provider=provider,
@@ -193,16 +210,17 @@ def _render_sidebar_model_and_key_selector(cloud_mode: bool) -> Callable[[], Any
 
 def _render_sidebar_project_switcher(
     *,
-    workspace_dir: Optional[Path],
-    db_path: Optional[Path],
+    cloud_mode: bool,
+    workspace_dir: Optional[Path] = None,
 ) -> Optional[str]:
-    """Render the left sidebar Project Switcher and return the active `project_id` (or `None` for New)."""
-    projects = list_workspace_projects(workspace_dir=workspace_dir, db_path=db_path)
+    """Render token-isolated Project Switcher, Secret Token Unlocker, and Backup/Restore ZIP."""
+    my_projects = _ensure_session_project_lists()
+    allowed_ids = my_projects if cloud_mode else None
+    projects = list_workspace_projects(
+        allowed_project_ids=allowed_ids,
+        workspace_dir=workspace_dir,
+    )
 
-    if "selected_project_id" not in st.session_state:
-        st.session_state["selected_project_id"] = None
-
-    # Reset selection if project does not belong to current scoped workspace
     valid_ids = {p.project_id for p in projects}
     if (
         st.session_state["selected_project_id"] is not None
@@ -212,7 +230,7 @@ def _render_sidebar_project_switcher(
 
     with st.sidebar:
         st.divider()
-        st.markdown("### 📂 Grant & Manuscript Projects")
+        st.markdown("### 📂 My Grant Projects")
         if st.button(
             "➕ Start New Grant Project",
             type="primary" if st.session_state["selected_project_id"] is None else "secondary",
@@ -223,9 +241,8 @@ def _render_sidebar_project_switcher(
             st.rerun()
 
         if not projects:
-            st.caption("No projects in this workspace yet. Start a new grant project on the right.")
+            st.caption("No projects in this session yet. Start a new project or restore a `.zip` below.")
         else:
-            st.caption(f"Projects ({len(projects)})")
             for proj in projects:
                 is_selected = st.session_state["selected_project_id"] == proj.project_id
                 btn_label = f"{'▶ ' if is_selected else ''}{proj.project_id}\n[{proj.badge}]"
@@ -238,6 +255,59 @@ def _render_sidebar_project_switcher(
                     st.session_state["selected_project_id"] = proj.project_id
                     st.rerun()
 
+        # Backup & Restore Workspace ZIP (survives 12h Streamlit Cloud sleep!)
+        active_pid = st.session_state.get("selected_project_id")
+        if active_pid:
+            try:
+                _, backup_bytes = export_workspace_backup_zip(
+                    active_pid, workspace_dir=workspace_dir
+                )
+                st.download_button(
+                    label="💾 Download Full Project Workspace (.zip)",
+                    data=backup_bytes,
+                    file_name=f"{active_pid}_workspace_backup.zip",
+                    mime="application/zip",
+                    width="stretch",
+                    key=f"btn_backup_zip_{active_pid}",
+                )
+            except Exception:
+                pass
+
+        with st.expander("🔑 Unlock or Restore Project"):
+            token_input = st.text_input(
+                "Unlock Project by Secret Token",
+                placeholder="e.g., frgs-fintech-9x4k2m",
+                key="ui_unlock_token_input",
+            )
+            if st.button("Unlock Project", width="stretch", key="btn_unlock_token"):
+                safe_tok = sanitize_project_id(token_input)
+                ws_root = get_workspace_root(workspace_dir)
+                target_dir = ws_root / safe_tok
+                if token_input.strip() and target_dir.is_dir() and any(target_dir.iterdir()):
+                    _register_session_project(safe_tok)
+                    st.success(f"Unlocked `{safe_tok}`.")
+                    st.rerun()
+                else:
+                    st.error("Project token not found in active cloud workspace.")
+
+            restore_zip = st.file_uploader(
+                "📂 Restore Project Workspace (.zip)",
+                type=["zip"],
+                key="ui_restore_zip_uploader",
+            )
+            if restore_zip is not None and st.button(
+                "Restore Workspace", width="stretch", key="btn_restore_zip"
+            ):
+                try:
+                    restored_pid = restore_workspace_backup_zip(
+                        restore_zip, workspace_dir=workspace_dir
+                    )
+                    _register_session_project(restored_pid)
+                    st.success(f"Restored `{restored_pid}`!")
+                    st.rerun()
+                except Exception as exc:
+                    st.error(f"Could not restore ZIP: {exc}")
+
         st.divider()
         st.caption("**Research Grant Proposal and Output Crafter**  \nDeveloped by ARA")
 
@@ -247,8 +317,7 @@ def _render_sidebar_project_switcher(
 def _render_new_project_intake(
     *,
     llm_resolver: Callable[[], Any],
-    workspace_dir: Optional[Path],
-    db_path: Optional[Path],
+    workspace_dir: Optional[Path] = None,
 ) -> None:
     """Render the Progressive Disclosure New Project Setup Screen."""
     st.subheader("Start a New Academic Grant Proposal")
@@ -354,8 +423,8 @@ def _render_new_project_intake(
                 )
 
         custom_proj_id = st.text_input(
-            "Custom Project ID (Optional — auto-generated if blank)",
-            placeholder="e.g., get_fintech_2026",
+            "Custom Project ID (Optional — auto-generated with 6-char secret token if blank)",
+            placeholder="e.g., frgs_fintech",
             key="intake_custom_pid",
         )
 
@@ -377,7 +446,7 @@ def _render_new_project_intake(
 
             pdf_name_hint = grant_upload.name if grant_upload is not None else sample_pdf.name
             project_id = (
-                custom_proj_id.strip()
+                sanitize_project_id(custom_proj_id)
                 if custom_proj_id.strip()
                 else make_project_id(domain, pdf_name_hint)
             )
@@ -425,22 +494,27 @@ def _render_new_project_intake(
             if workspace_dir is not None:
                 initial_state["workspace_dir"] = str(workspace_dir)
 
-            with st.status(
-                f"Initializing `{project_id}` & running Agent 1 (Grant Analyst)...",
-                expanded=True,
-            ) as status:
-                logs = run_new_project_until_pause(
-                    initial_state,
-                    llm=resolved_llm,
-                    workspace_dir=workspace_dir,
-                    db_path=db_path,
-                )
-                if logs.strip():
-                    st.code(logs, language="text")
-                status.update(label="Ready for review!", state="complete")
+            try:
+                with st.status(
+                    f"Initializing `{project_id}` & running Agent 1 (Grant Analyst)...",
+                    expanded=True,
+                ) as status:
+                    logs = run_new_project_until_pause(
+                        initial_state,
+                        llm=resolved_llm,
+                        workspace_dir=workspace_dir,
+                    )
+                    if logs.strip():
+                        st.code(logs, language="text")
+                    status.update(label="Ready for review!", state="complete")
 
-            st.session_state["selected_project_id"] = project_id
-            st.rerun()
+                _register_session_project(project_id)
+                st.rerun()
+            except Exception as exc:
+                st.error(
+                    f"Pipeline launch failed ({type(exc).__name__}): {exc}. "
+                    "Verify your API key, quota, and selected model."
+                )
 
 
 def main() -> None:
@@ -451,29 +525,26 @@ def main() -> None:
     )
     inject_academic_styles()
 
-    workspace_dir, db_path, cloud_mode = _resolve_session_workspace_context()
+    cloud_mode = is_shared_cloud_mode()
+    _run_startup_cleanup_once(cloud_mode)
+
     llm_resolver = _render_sidebar_model_and_key_selector(cloud_mode)
-    selected_pid = _render_sidebar_project_switcher(
-        workspace_dir=workspace_dir,
-        db_path=db_path,
-    )
+    selected_pid = _render_sidebar_project_switcher(cloud_mode=cloud_mode)
+
+    if cloud_mode:
+        st.info(
+            "☁️ **Cloud Session Notice:** Streamlit Community Cloud workspaces reset after idle sleep. "
+            "Use **💾 Download Full Project Workspace (.zip)** in the sidebar to save your work and restore it anytime (including for Phase 4 Journal Publication)."
+        )
 
     if not selected_pid:
         render_hero_header()
-        _render_new_project_intake(
-            llm_resolver=llm_resolver,
-            workspace_dir=workspace_dir,
-            db_path=db_path,
-        )
+        _render_new_project_intake(llm_resolver=llm_resolver)
         return
 
-    info = inspect_project(
-        selected_pid,
-        workspace_dir=workspace_dir,
-        db_path=db_path,
-    )
+    info = inspect_project(selected_pid)
     render_hero_header(
-        subtitle=f"Project: {info.project_id}  •  Status: {info.badge}"
+        subtitle=f"Secret Project Token: {info.project_id}  •  Status: {info.badge}"
     )
     render_phase_wizard_stepper(info)
 
@@ -481,16 +552,12 @@ def main() -> None:
         render_active_hitl_gate(
             info,
             llm_resolver=llm_resolver,
-            workspace_dir=workspace_dir,
-            db_path=db_path,
         )
         st.divider()
 
     render_export_and_artifact_hub(
         info,
         llm_resolver=llm_resolver,
-        workspace_dir=workspace_dir,
-        db_path=db_path,
     )
 
 
