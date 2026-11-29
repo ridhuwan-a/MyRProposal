@@ -31,10 +31,17 @@ QWEN_REGION_ENDPOINTS: dict[str, str] = {
 }
 DEFAULT_QWEN_BASE_URL = QWEN_REGION_ENDPOINTS["International / Singapore (Default)"]
 
+ZAI_ENDPOINTS: dict[str, str] = {
+    "Standard Pay-As-You-Go (Default)": "https://api.z.ai/api/paas/v4/",
+    "GLM Coding Plan": "https://api.z.ai/api/coding/paas/v4",
+}
+DEFAULT_ZAI_BASE_URL = ZAI_ENDPOINTS["Standard Pay-As-You-Go (Default)"]
+
 PROVIDER_LABELS: dict[str, str] = {
     "gemini": "Google Gemini",
     "deepseek": "DeepSeek",
     "qwen": "Qwen (Alibaba DashScope)",
+    "zai": "Z.ai (GLM)",
     "openai": "OpenAI",
     "anthropic": "Anthropic Claude",
 }
@@ -43,6 +50,7 @@ PROVIDER_KEY_URLS: dict[str, str] = {
     "gemini": "https://aistudio.google.com/apikey",
     "deepseek": "https://platform.deepseek.com/api_keys",
     "qwen": "https://bailian.console.alibabacloud.com/?apiKey=1",
+    "zai": "https://z.ai/manage-apikey/apikey-list",
     "openai": "https://platform.openai.com/api-keys",
     "anthropic": "https://console.anthropic.com/settings/keys",
 }
@@ -89,6 +97,16 @@ PROVIDER_MODEL_CATALOG: dict[str, list[str]] = {
         "qwen3.7-plus",
         CUSTOM_MODEL_SENTINEL,
     ],
+    "zai": [
+        "glm-5",
+        "glm-5.4",
+        "glm-5.3",
+        "glm-5.3-flash",
+        "glm-5.2",
+        "glm-4.7-flash",
+        "glm-4.5",
+        CUSTOM_MODEL_SENTINEL,
+    ],
     "openai": [
         "gpt-4o",
         "gpt-4o-mini",
@@ -111,6 +129,7 @@ _PLACEHOLDER_KEYS = {
     "your_gemini_api_key_here",
     "your_deepseek_api_key_here",
     "your_qwen_api_key_here",
+    "your_zai_api_key_here",
     "your_openai_api_key_here",
     "your_anthropic_api_key_here",
 }
@@ -145,6 +164,8 @@ def has_local_env_key(provider: str = "gemini") -> bool:
         raw = get_setting("DEEPSEEK_API_KEY")
     elif p == "qwen":
         raw = get_setting("DASHSCOPE_API_KEY") or get_setting("QWEN_API_KEY")
+    elif p == "zai":
+        raw = get_setting("ZAI_API_KEY")
     elif p == "openai":
         raw = get_setting("OPENAI_API_KEY")
     elif p == "anthropic":
@@ -386,6 +407,29 @@ def create_llm(
         final_model = (model or "").strip() or "qwen-max"
         resolved_base = (
             (base_url or get_setting("QWEN_BASE_URL") or DEFAULT_QWEN_BASE_URL).strip()
+        )
+        chat = ChatOpenAI(
+            model=final_model,
+            api_key=final_key,  # type: ignore[arg-type]
+            base_url=resolved_base,
+            temperature=resolved_temp,
+            timeout=timeout,
+            max_retries=max_retries,
+            **kwargs,
+        )
+        return _OpenAIFunctionCallingAdapter(chat)
+
+    if norm_provider == "zai":
+        from langchain_openai import ChatOpenAI
+
+        final_key = clean_key or get_setting("ZAI_API_KEY")
+        if final_key in _PLACEHOLDER_KEYS:
+            raise ValueError(
+                "Z.ai API key is missing. Please enter your Z.ai API key in the sidebar."
+            )
+        final_model = (model or "").strip() or "glm-5"
+        resolved_base = (
+            (base_url or get_setting("ZAI_BASE_URL") or DEFAULT_ZAI_BASE_URL).strip()
         )
         chat = ChatOpenAI(
             model=final_model,

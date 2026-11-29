@@ -16,6 +16,7 @@ from src.config import (
     PROVIDER_LABELS,
     PROVIDER_MODEL_CATALOG,
     QWEN_REGION_ENDPOINTS,
+    ZAI_ENDPOINTS,
     create_llm,
     fetch_google_gemini_models,
     get_app_invite_code,
@@ -124,11 +125,20 @@ def _render_sidebar_model_and_key_selector(cloud_mode: bool) -> Callable[[], Any
                 key="ui_qwen_region",
             )
             selected_base_url = QWEN_REGION_ENDPOINTS[qwen_region]
+        elif provider == "zai":
+            zai_plan = st.selectbox(
+                "Z.ai API Endpoint",
+                options=list(ZAI_ENDPOINTS.keys()),
+                index=0,
+                key="ui_zai_endpoint",
+            )
+            selected_base_url = ZAI_ENDPOINTS[zai_plan]
 
         key_placeholder = {
             "gemini": "AIzaSy...",
             "deepseek": "sk-...",
             "qwen": "sk-...",
+            "zai": "your-zai-api-key...",
             "openai": "sk-...",
             "anthropic": "sk-ant-...",
         }[provider]

@@ -297,6 +297,7 @@ def test_multi_provider_llm_factory_no_env_leak(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
     monkeypatch.delenv("DASHSCOPE_API_KEY", raising=False)
+    monkeypatch.delenv("ZAI_API_KEY", raising=False)
 
     assert DEFAULT_GEMINI_MODEL == "gemini-3.8-flash"
     assert PROVIDER_MODEL_CATALOG["gemini"][0] == "gemini-3.8-flash"
@@ -314,6 +315,10 @@ def test_multi_provider_llm_factory_no_env_leak(monkeypatch: pytest.MonkeyPatch)
     assert getattr(qwen_llm, "model_name", "") == "qwen-max"
     assert qwen_llm.with_structured_output(GrantAnalystOutput) is not None
 
+    zai_llm = create_llm(provider="zai", model="glm-5", api_key="zai-fake-key")
+    assert getattr(zai_llm, "model_name", "") == "glm-5"
+    assert zai_llm.with_structured_output(GrantAnalystOutput) is not None
+
     oai_llm = create_llm(provider="openai", model="gpt-4o", api_key="sk-fake-openai-key")
     assert oai_llm.with_structured_output(GrantAnalystOutput) is not None
     assert oai_llm.with_structured_output(ResearchDesign) is not None
@@ -328,6 +333,7 @@ def test_multi_provider_llm_factory_no_env_leak(monkeypatch: pytest.MonkeyPatch)
     assert "ANTHROPIC_API_KEY" not in os.environ
     assert "DEEPSEEK_API_KEY" not in os.environ
     assert "DASHSCOPE_API_KEY" not in os.environ
+    assert "ZAI_API_KEY" not in os.environ
 
 
 def test_cloud_mode_byok_enforcement_and_private_session_isolation(

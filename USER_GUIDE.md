@@ -13,6 +13,7 @@ Your API key is held **only in your current browser tab's memory (`st.session_st
    - **Google Gemini** *(Default: `gemini-3.8-flash`, plus Gemini 4 / 3.5 / 3.1 / 2.5 / 2.0 / 1.5; click **🔄 Fetch All Live Google Models** to load all models enabled on your key)* — [Get a Gemini API Key](https://aistudio.google.com/apikey)
    - **DeepSeek** *(`deepseek-flash`, `deepseek-v4-pro`, `deepseek-v4-flash`, etc.)* — [Get a DeepSeek Key](https://platform.deepseek.com/api_keys)
    - **Qwen (Alibaba DashScope)** *(`qwen-max`, `qwen-plus`, `qwen-flash`, `qwen3.8-max`, with International/US/China region selector)* — [Get a DashScope Key](https://bailian.console.alibabacloud.com/?apiKey=1)
+   - **Z.ai (GLM)** *(`glm-5`, `glm-5.4`, `glm-5.3`, `glm-5.3-flash`, `glm-4.7-flash`, `glm-4.5`, with Standard & GLM Coding Plan endpoints)* — [Get a Z.ai Key](https://z.ai/manage-apikey/apikey-list)
    - **OpenAI** *(`gpt-4o`, `gpt-4o-mini`, `gpt-4.1`, `gpt-4.1-mini`)* — [Get an OpenAI Key](https://platform.openai.com/api-keys)
    - **Anthropic Claude** *(`claude-sonnet-4-5`, `claude-3-7-sonnet-latest`, `claude-3-5-haiku-latest`)* — [Get an Anthropic Key](https://console.anthropic.com/settings/keys)
    - Choose **`Custom Model ID...`** under any provider to enter any newly released model ID.
