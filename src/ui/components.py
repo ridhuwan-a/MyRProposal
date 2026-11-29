@@ -905,6 +905,7 @@ def render_export_and_artifact_hub(
             "LaTeX & BibTeX Source",
             "Phase 1 & 2 Foundations",
             "IMRaD Manuscript",
+            "📊 Token & Cost Ledger",
         ]
     )
 
@@ -983,3 +984,75 @@ def render_export_and_artifact_hub(
             st.markdown(_read_text_safe(pdir / "manuscript_imrad.md"))
         else:
             st.info("Use the Step 4 card above to generate `manuscript_imrad.md`.")
+
+    with tabs[6]:
+        render_token_usage_ledger(info)
+
+
+def render_token_usage_ledger(info: ProjectInspection) -> None:
+    """Render cumulative & per-agent token usage + approximate USD cost estimates."""
+    ledger = info.token_ledger or {}
+    totals = ledger.get("totals") or {}
+    total_tok = int(totals.get("total_tokens") or 0)
+    if total_tok == 0:
+        st.info(
+            "No token usage recorded yet for this project. Token counts and approximate USD cost estimates are tracked automatically as agents run."
+        )
+        return
+
+    in_tok = int(totals.get("input_tokens") or 0)
+    out_tok = int(totals.get("output_tokens") or 0)
+    calls = int(totals.get("llm_calls") or 0)
+    est_cost = float(totals.get("estimated_cost_usd") or 0.0)
+
+    c1, c2, c3, c4 = st.columns(4)
+    with c1:
+        st.metric("Input Tokens", f"{in_tok:,}")
+    with c2:
+        st.metric("Output Tokens", f"{out_tok:,}")
+    with c3:
+        st.metric("Total Tokens", f"{total_tok:,}", delta=f"{calls} LLM calls")
+    with c4:
+        st.metric("Approx. Est. Cost", f"~${est_cost:.4f}")
+
+    st.caption(
+        "*Cost figures are approximate USD estimates based on published per-1M-token rates for the selected model; actual billing depends on your provider tier/caching.*"
+    )
+
+    by_agent = ledger.get("by_agent") or {}
+    if by_agent:
+        st.markdown("#### Breakdown by Agent Node")
+        agent_rows = [
+            {
+                "Agent Node": node,
+                "LLM Calls": stats.get("llm_calls", 0),
+                "Input Tokens": f"{int(stats.get('input_tokens', 0)):,}",
+                "Output Tokens": f"{int(stats.get('output_tokens', 0)):,}",
+                "Total Tokens": f"{int(stats.get('total_tokens', 0)):,}",
+                "Approx. Cost (USD)": f"~${float(stats.get('estimated_cost_usd') or 0.0):.4f}",
+            }
+            for node, stats in by_agent.items()
+        ]
+        st.dataframe(agent_rows, width="stretch", hide_index=True)
+
+    runs = ledger.get("runs") or []
+    if runs:
+        st.markdown("#### Run-by-Run History")
+        run_rows = [
+            {
+                "Timestamp": r.get("timestamp_utc", ""),
+                "Action": r.get("action", ""),
+                "Model": r.get("model", ""),
+                "Calls": r.get("llm_calls", 0),
+                "Input": f"{int(r.get('input_tokens', 0)):,}",
+                "Output": f"{int(r.get('output_tokens', 0)):,}",
+                "Total": f"{int(r.get('total_tokens', 0)):,}",
+                "Approx. Cost": (
+                    f"~${float(r['estimated_cost_usd']):.4f}"
+                    if r.get("estimated_cost_usd") is not None
+                    else "N/A"
+                ),
+            }
+            for r in reversed(runs)
+        ]
+        st.dataframe(run_rows, width="stretch", hide_index=True)

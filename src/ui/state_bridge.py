@@ -26,6 +26,13 @@ from src.graph import (
 )
 from src.state import GraphState
 from src.tools.pdf_parser import extract_text_from_pdf
+from src.tools.token_tracker import (
+    TokenUsageCallback,
+    empty_token_ledger,
+    format_run_token_summary,
+    load_token_usage_ledger,
+    record_token_usage_run,
+)
 from src.ui_helpers import generate_secret_project_id, sanitize_project_id
 
 # Optional test hook so Streamlit AppTest reruns use an injected offline graph opener
@@ -81,6 +88,7 @@ class ProjectInspection:
     has_proposal_tex: bool = False
     has_manuscript_tex: bool = False
     last_modified: float = 0.0
+    token_ledger: dict[str, Any] = field(default_factory=empty_token_ledger)
 
 
 def make_project_id(domain: str, pdf_filename: str) -> str:
@@ -254,6 +262,7 @@ def inspect_project(
         has_proposal_tex=has_p3_tex,
         has_manuscript_tex=has_p4_tex,
         last_modified=last_mod,
+        token_ledger=load_token_usage_ledger(proj_dir),
     )
 
 
@@ -314,6 +323,14 @@ def save_direct_markdown_file(
     return target
 
 
+def _infer_model_name(llm: Optional[Any]) -> str:
+    if llm is None:
+        return ""
+    return str(
+        getattr(llm, "model", None) or getattr(llm, "model_name", None) or ""
+    ).strip()
+
+
 def run_new_project_until_pause(
     initial_state: GraphState,
     *,
@@ -331,7 +348,10 @@ def run_new_project_until_pause(
     resolved_db = _resolve_db_path(
         project_id=project_id, db_path=db_path, workspace_dir=workspace_dir
     )
-    config = {"configurable": {"thread_id": project_id}}
+    proj_dir = get_project_workspace(project_id, workspace_dir=workspace_dir)
+    model_hint = _infer_model_name(llm)
+    cb = TokenUsageCallback(default_model=model_hint)
+    config: dict[str, Any] = {"configurable": {"thread_id": project_id}, "callbacks": [cb]}
 
     buf = io.StringIO()
     with redirect_stdout(buf):
@@ -342,6 +362,15 @@ def run_new_project_until_pause(
             graph_opener=graph_opener,
         ) as graph:
             graph.invoke(state_copy, config=config)
+
+    if cb.events:
+        rec = record_token_usage_run(
+            proj_dir,
+            action_label="Launch Grant Analysis (Phase 1)",
+            model_name=model_hint,
+            events=cb.events,
+        )
+        return (buf.getvalue() + "\n" + format_run_token_summary(rec)).strip()
     return buf.getvalue()
 
 
@@ -359,7 +388,10 @@ def resume_project_checkpoint(
     resolved_db = _resolve_db_path(
         project_id=project_id, db_path=db_path, workspace_dir=workspace_dir
     )
-    config = {"configurable": {"thread_id": project_id}}
+    proj_dir = get_project_workspace(project_id, workspace_dir=workspace_dir)
+    model_hint = _infer_model_name(llm)
+    cb = TokenUsageCallback(default_model=model_hint)
+    config: dict[str, Any] = {"configurable": {"thread_id": project_id}, "callbacks": [cb]}
 
     buf = io.StringIO()
     with redirect_stdout(buf):
@@ -370,6 +402,16 @@ def resume_project_checkpoint(
             graph_opener=graph_opener,
         ) as graph:
             graph.invoke(Command(resume=resume_payload), config=config)
+
+    if cb.events:
+        action_lbl = "Resume Phase 4 IMRaD" if use_phase4 else "Resume HITL Checkpoint"
+        rec = record_token_usage_run(
+            proj_dir,
+            action_label=action_lbl,
+            model_name=model_hint,
+            events=cb.events,
+        )
+        return (buf.getvalue() + "\n" + format_run_token_summary(rec)).strip()
     return buf.getvalue()
 
 
@@ -388,7 +430,10 @@ def advance_completed_phase(
     resolved_db = _resolve_db_path(
         project_id=project_id, db_path=db_path, workspace_dir=workspace_dir
     )
-    config = {"configurable": {"thread_id": project_id}}
+    proj_dir = get_project_workspace(project_id, workspace_dir=workspace_dir)
+    model_hint = _infer_model_name(llm)
+    cb = TokenUsageCallback(default_model=model_hint)
+    config: dict[str, Any] = {"configurable": {"thread_id": project_id}, "callbacks": [cb]}
 
     buf = io.StringIO()
     with redirect_stdout(buf):
@@ -445,4 +490,12 @@ def advance_completed_phase(
                     )
                     graph.invoke(p3_state, config=config)
 
+    if cb.events:
+        rec = record_token_usage_run(
+            proj_dir,
+            action_label=f"Advance to Phase {target_phase}",
+            model_name=model_hint,
+            events=cb.events,
+        )
+        return (buf.getvalue() + "\n" + format_run_token_summary(rec)).strip()
     return buf.getvalue()

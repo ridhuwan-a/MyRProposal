@@ -555,6 +555,24 @@ def main() -> None:
         return
 
     info = inspect_project(selected_pid)
+
+    # Compact live token & cost meter in sidebar for active project
+    totals = (info.token_ledger or {}).get("totals") or {}
+    if int(totals.get("total_tokens") or 0) > 0:
+        with st.sidebar:
+            st.divider()
+            st.markdown("### 📊 Project Token Usage")
+            st.metric(
+                label="Total Tokens (Input + Output)",
+                value=f"{int(totals['total_tokens']):,}",
+                delta=f"~${float(totals.get('estimated_cost_usd') or 0.0):.4f} est.",
+            )
+            st.caption(
+                f"{int(totals.get('input_tokens') or 0):,} in • "
+                f"{int(totals.get('output_tokens') or 0):,} out • "
+                f"{int(totals.get('llm_calls') or 0)} LLM calls *(approx. estimate)*"
+            )
+
     render_hero_header(
         subtitle=f"Secret Project Token: {info.project_id}  •  Status: {info.badge}"
     )
