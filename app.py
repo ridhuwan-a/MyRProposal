@@ -26,10 +26,14 @@ from src.config import (
 )
 from src.state import GraphState
 from src.ui.components import (
+    clear_phase_error,
+    get_phase_error,
     inject_academic_styles,
+    record_phase_error,
     render_active_hitl_gate,
     render_export_and_artifact_hub,
     render_hero_header,
+    render_phase_retry_card,
     render_phase_wizard_stepper,
     render_user_guide_panel,
 )
@@ -519,13 +523,18 @@ def _render_new_project_intake(
                         st.code(logs, language="text")
                     status.update(label="Ready for review!", state="complete")
 
+                clear_phase_error(project_id)
                 _register_session_project(project_id)
                 st.rerun()
             except Exception as exc:
-                st.error(
-                    f"Pipeline launch failed ({type(exc).__name__}): {exc}. "
-                    "Verify your API key, quota, and selected model."
+                _register_session_project(project_id)
+                record_phase_error(
+                    project_id,
+                    phase_label="Phase 1 — Agent 1: Grant Analyst",
+                    error_text=f"{type(exc).__name__}: {exc}",
+                    retry_action={"mode": "launch", "initial_state": initial_state},
                 )
+                st.rerun()
 
 
 def main() -> None:
@@ -578,6 +587,13 @@ def main() -> None:
     )
     render_user_guide_panel()
     render_phase_wizard_stepper(info)
+
+    if info.pending_retry_nodes or get_phase_error(info.project_id):
+        render_phase_retry_card(
+            info,
+            llm_resolver=llm_resolver,
+        )
+        st.divider()
 
     if info.active_checkpoint:
         render_active_hitl_gate(

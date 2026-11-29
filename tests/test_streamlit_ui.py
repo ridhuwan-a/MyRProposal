@@ -400,3 +400,126 @@ def test_cloud_mode_byok_enforcement_and_private_session_isolation(
     assert friend_b.session_state["my_projects"] == []
     sidebar_button_labels = [b.label for b in friend_b.sidebar.button]
     assert not any("friend_a_secret_proj" in lbl for lbl in sidebar_button_labels)
+
+
+def test_agent_phase_errors_surface_try_again_button_and_recover(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ws = tmp_path / "workspace"
+    ws.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("WORKSPACE_DIR", str(ws))
+    monkeypatch.setenv("APP_MODE", "local")
+
+    base_llm = FullPipelineMockLLM()
+    fail_once_flags = {
+        "grant_analyst": True,
+        "lit_search": True,
+        "research_architect": True,
+        "review_round_2": True,
+    }
+    grant_analyst_calls = 0
+
+    class FlakyMockLLM:
+        def with_structured_output(self, schema: Any) -> Any:
+            inner = base_llm.with_structured_output(schema)
+
+            class _FlakyInvoker:
+                def invoke(self, messages: list[Any]) -> Any:
+                    nonlocal grant_analyst_calls
+                    if schema is GrantAnalystOutput:
+                        grant_analyst_calls += 1
+                        if fail_once_flags["grant_analyst"]:
+                            fail_once_flags["grant_analyst"] = False
+                            raise RuntimeError("429 Quota exceeded on Grant Analyst")
+                    elif schema is ResearchDesign and fail_once_flags["research_architect"]:
+                        fail_once_flags["research_architect"] = False
+                        raise RuntimeError("503 Model overloaded on Research Architect")
+                    elif (
+                        schema is ReviewPanelLLMOutput
+                        and base_llm._round == 1
+                        and fail_once_flags["review_round_2"]
+                    ):
+                        fail_once_flags["review_round_2"] = False
+                        raise RuntimeError("Connection reset during Review Round 2")
+                    return inner.invoke(messages)
+
+            return _FlakyInvoker()
+
+    flaky_llm = FlakyMockLLM()
+
+    def _flaky_search(qs: list[str], lim: int):
+        if fail_once_flags["lit_search"]:
+            fail_once_flags["lit_search"] = False
+            raise RuntimeError("Upstream literature API timeout")
+        return _verified_papers()
+
+    def _flaky_opener(*, db_path: Any = None, max_phase: int = 3, **_: Any):
+        return open_graph(
+            db_path=db_path,
+            llm=flaky_llm,
+            search_fn=_flaky_search,
+            max_phase=max_phase,
+            compile_pdf=False,
+        )
+
+    monkeypatch.setattr(state_bridge, "DEFAULT_GRAPH_OPENER", _flaky_opener)
+
+    at = AppTest.from_file(PROJECT_ROOT / "app.py", default_timeout=45)
+    at.run()
+
+    # 1. Phase 1 Launch fails on Agent 1 -> renders error + `btn_retry_phase_retry_proj`
+    at.checkbox(key="intake_use_sample_pdf").check()
+    at.text_input(key="intake_domain").set_value("fintech")
+    at.text_input(key="intake_custom_pid").set_value("retry_proj")
+    at.button(key="btn_launch_pipeline").click()
+    at.run()
+    assert not at.exception
+    assert any("429 Quota exceeded on Grant Analyst" in err.value for err in at.error)
+
+    # Click `🔄 Try Again` -> Agent 1 succeeds & pauses at HITL Gate 1!
+    at.button(key="btn_retry_phase_retry_proj").click()
+    at.run()
+    assert not at.exception
+    assert inspect_project("retry_proj", graph_opener=_flaky_opener).active_checkpoint == "hitl_select_idea"
+    assert grant_analyst_calls == 2
+
+    # 2. Gate 1 confirm fails inside Agent 2 (`lit_reviewer`) -> SqliteSaver poised at `('lit_reviewer',)`
+    at.button(key="confirm_idea_retry_proj").click()
+    at.run()
+    assert not at.exception
+    info_err_p1 = inspect_project("retry_proj", graph_opener=_flaky_opener)
+    assert info_err_p1.pending_retry_nodes == ("lit_reviewer",)
+    assert any("Upstream literature API timeout" in err.value for err in at.error)
+
+    # Click `🔄 Try Again` -> resumes Agent 2 WITHOUT re-running Agent 1!
+    at.button(key="btn_retry_phase_retry_proj").click()
+    at.run()
+    assert not at.exception
+    assert grant_analyst_calls == 2, "Retrying Agent 2 must NOT re-execute Agent 1!"
+    assert inspect_project("retry_proj", graph_opener=_flaky_opener).active_checkpoint == "hitl_approve_gap"
+
+    # 3. Gate 2 approve fails inside Agent 3 (`research_architect`) -> click `🔄 Try Again` -> Gate 3
+    at.button(key="approve_retry_proj_research_gap.md").click()
+    at.run()
+    assert not at.exception
+    assert inspect_project("retry_proj", graph_opener=_flaky_opener).pending_retry_nodes == (
+        "research_architect",
+    )
+    at.button(key="btn_retry_phase_retry_proj").click()
+    at.run()
+    assert not at.exception
+    assert inspect_project("retry_proj", graph_opener=_flaky_opener).active_checkpoint == "hitl_approve_design"
+
+    # 4. Gate 3 approve fails mid-Phase 3 on Review Round 2 -> click `🔄 Try Again` -> finishes Rounds 2 & 3 -> Gate 4!
+    at.button(key="approve_retry_proj_research_design.md").click()
+    at.run()
+    assert not at.exception
+    assert inspect_project("retry_proj", graph_opener=_flaky_opener).pending_retry_nodes == (
+        "review_committee",
+    )
+    at.button(key="btn_retry_phase_retry_proj").click()
+    at.run()
+    assert not at.exception
+    info_gate4 = inspect_project("retry_proj", graph_opener=_flaky_opener)
+    assert info_gate4.active_checkpoint == "hitl_approve_final_proposal"
+    assert len(info_gate4.review_history) == 3

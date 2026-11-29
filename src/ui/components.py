@@ -23,6 +23,8 @@ from src.ui.state_bridge import (  # noqa: E402
     advance_completed_phase,
     extract_uploaded_results_notes,
     resume_project_checkpoint,
+    retry_interrupted_phase,
+    run_new_project_until_pause,
     save_direct_markdown_file,
 )
 
@@ -316,6 +318,170 @@ def _resolve_llm_or_show_error(
         return False, None
 
 
+def record_phase_error(
+    project_id: str,
+    *,
+    phase_label: str,
+    error_text: str,
+    retry_action: Optional[dict[str, Any]] = None,
+) -> None:
+    """Persist the latest agent phase error in `st.session_state` so the Try Again button survives reruns."""
+    store: dict[str, dict[str, Any]] = st.session_state.setdefault("project_phase_errors", {})
+    store[project_id] = {
+        "phase_label": phase_label,
+        "error_text": error_text,
+        "retry_action": retry_action or {},
+    }
+
+
+def clear_phase_error(project_id: str) -> None:
+    """Clear any stored error for `project_id` once a retry or step succeeds."""
+    store = st.session_state.get("project_phase_errors")
+    if isinstance(store, dict):
+        store.pop(project_id, None)
+
+
+def get_phase_error(project_id: str) -> Optional[dict[str, Any]]:
+    """Return any stored phase error dict for `project_id`."""
+    store = st.session_state.get("project_phase_errors")
+    if isinstance(store, dict):
+        return store.get(project_id)
+    return None
+
+
+def render_phase_retry_card(
+    info: ProjectInspection,
+    *,
+    llm_resolver: Optional[Callable[[], Any]] = None,
+    workspace_dir: Optional[str | Path] = None,
+    db_path: Optional[str | Path] = None,
+    graph_opener: Optional[Callable[..., Any]] = None,
+) -> None:
+    """Render an error banner + `🔄 Try Again` button when an agent phase fails or pauses mid-flight."""
+    stored = get_phase_error(info.project_id) or {}
+    if not info.pending_retry_nodes and not stored:
+        return
+
+    phase_label = (
+        info.retry_phase_label
+        or stored.get("phase_label")
+        or f"Phase {info.wizard_step} Agent"
+    )
+    error_text = stored.get("error_text") or (
+        f"Interrupted before `{info.pending_retry_nodes[0]}` finished — ready to resume from saved checkpoint."
+        if info.pending_retry_nodes
+        else "Agent execution encountered an error."
+    )
+    retry_action: dict[str, Any] = stored.get("retry_action") or {}
+
+    with st.container(border=True):
+        st.error(f"⚠️ **{phase_label}** encountered an error:\n\n`{error_text}`")
+        st.caption(
+            "💡 **Tip:** You can switch **AI Provider / Model** or update your **API Key** in the left sidebar first — all completed upstream work is safely checkpointed."
+        )
+
+        show_dismiss = not info.pending_retry_nodes
+        if show_dismiss:
+            col_retry, col_dismiss = st.columns([3, 1])
+        else:
+            col_retry = st.container()
+            col_dismiss = None
+
+        with col_retry:
+            if st.button(
+                f"🔄 Try Again — {phase_label}",
+                type="primary",
+                width="stretch",
+                key=f"btn_retry_phase_{info.project_id}",
+            ):
+                exporter_only = bool(
+                    info.pending_retry_nodes
+                    and info.pending_retry_nodes[0] in {"latex_exporter", "manuscript_latex_exporter"}
+                )
+                resolved_llm: Optional[Any] = None
+                if not exporter_only:
+                    ok, resolved_llm = _resolve_llm_or_show_error(llm_resolver)
+                    if not ok:
+                        return
+
+                try:
+                    with st.status(f"Retrying {phase_label}...", expanded=True) as status:
+                        if info.pending_retry_nodes:
+                            logs = retry_interrupted_phase(
+                                info.project_id,
+                                use_phase4=info.retry_use_phase4,
+                                llm=resolved_llm,
+                                workspace_dir=workspace_dir,
+                                db_path=db_path,
+                                graph_opener=graph_opener,
+                            )
+                        elif retry_action.get("mode") == "resume":
+                            logs = resume_project_checkpoint(
+                                info.project_id,
+                                retry_action["payload"],
+                                use_phase4=bool(retry_action.get("use_phase4")),
+                                llm=resolved_llm,
+                                workspace_dir=workspace_dir,
+                                db_path=db_path,
+                                graph_opener=graph_opener,
+                            )
+                        elif retry_action.get("mode") == "advance":
+                            logs = advance_completed_phase(
+                                info.project_id,
+                                int(retry_action["target_phase"]),
+                                target_journal=str(retry_action.get("target_journal") or ""),
+                                research_outputs_notes=str(
+                                    retry_action.get("research_outputs_notes") or ""
+                                ),
+                                llm=resolved_llm,
+                                workspace_dir=workspace_dir,
+                                db_path=db_path,
+                                graph_opener=graph_opener,
+                            )
+                        elif retry_action.get("mode") == "launch":
+                            logs = run_new_project_until_pause(
+                                retry_action["initial_state"],
+                                llm=resolved_llm,
+                                workspace_dir=workspace_dir,
+                                db_path=db_path,
+                                graph_opener=graph_opener,
+                            )
+                        else:
+                            logs = retry_interrupted_phase(
+                                info.project_id,
+                                use_phase4=info.retry_use_phase4,
+                                llm=resolved_llm,
+                                workspace_dir=workspace_dir,
+                                db_path=db_path,
+                                graph_opener=graph_opener,
+                            )
+
+                        if logs.strip():
+                            st.code(logs, language="text")
+                        status.update(label=f"{phase_label} succeeded!", state="complete")
+
+                    clear_phase_error(info.project_id)
+                    st.rerun()
+                except Exception as exc:
+                    record_phase_error(
+                        info.project_id,
+                        phase_label=phase_label,
+                        error_text=f"{type(exc).__name__}: {exc}",
+                        retry_action=retry_action,
+                    )
+                    st.rerun()
+
+        if col_dismiss is not None:
+            with col_dismiss:
+                if st.button(
+                    "Dismiss",
+                    width="stretch",
+                    key=f"btn_dismiss_err_{info.project_id}",
+                ):
+                    clear_phase_error(info.project_id)
+                    st.rerun()
+
+
 def _render_dual_mode_hitl_markdown_gate(
     *,
     info: ProjectInspection,
@@ -398,11 +564,12 @@ def _render_dual_mode_hitl_markdown_gate(
                     workspace_dir=workspace_dir,
                 )
             latest_disk_md = _read_text_safe(md_path)
+            resume_payload = {"approved": True, "edited_markdown": latest_disk_md}
             try:
                 with st.status("Advancing pipeline...", expanded=True) as status:
                     logs = resume_project_checkpoint(
                         info.project_id,
-                        {"approved": True, "edited_markdown": latest_disk_md},
+                        resume_payload,
                         use_phase4=use_phase4,
                         llm=resolved_llm,
                         workspace_dir=workspace_dir,
@@ -412,12 +579,20 @@ def _render_dual_mode_hitl_markdown_gate(
                     if logs.strip():
                         st.code(logs, language="text")
                     status.update(label="Completed stage transition!", state="complete")
+                clear_phase_error(info.project_id)
                 st.rerun()
             except Exception as exc:
-                st.error(
-                    f"Pipeline error ({type(exc).__name__}): {exc}. "
-                    "Please check your API key, quota/rate limit, or selected model and try again."
+                record_phase_error(
+                    info.project_id,
+                    phase_label=approve_button_label,
+                    error_text=f"{type(exc).__name__}: {exc}",
+                    retry_action={
+                        "mode": "resume",
+                        "payload": resume_payload,
+                        "use_phase4": use_phase4,
+                    },
                 )
+                st.rerun()
 
     with col_refine:
         feedback_txt = st.text_area(
@@ -445,15 +620,16 @@ def _render_dual_mode_hitl_markdown_gate(
                         workspace_dir=workspace_dir,
                     )
                 latest_disk_md = _read_text_safe(md_path)
+                refine_payload = {
+                    "approved": False,
+                    "feedback": feedback_txt.strip(),
+                    "edited_markdown": latest_disk_md,
+                }
                 try:
                     with st.status("Refining artifact based on your feedback...", expanded=True) as status:
                         logs = resume_project_checkpoint(
                             info.project_id,
-                            {
-                                "approved": False,
-                                "feedback": feedback_txt.strip(),
-                                "edited_markdown": latest_disk_md,
-                            },
+                            refine_payload,
                             use_phase4=use_phase4,
                             llm=resolved_llm,
                             workspace_dir=workspace_dir,
@@ -463,9 +639,20 @@ def _render_dual_mode_hitl_markdown_gate(
                         if logs.strip():
                             st.code(logs, language="text")
                         status.update(label="Refinement complete!", state="complete")
+                    clear_phase_error(info.project_id)
                     st.rerun()
                 except Exception as exc:
-                    st.error(f"Refinement failed ({type(exc).__name__}): {exc}")
+                    record_phase_error(
+                        info.project_id,
+                        phase_label=f"AI Refinement ({markdown_filename})",
+                        error_text=f"{type(exc).__name__}: {exc}",
+                        retry_action={
+                            "mode": "resume",
+                            "payload": refine_payload,
+                            "use_phase4": use_phase4,
+                        },
+                    )
+                    st.rerun()
 
 
 def render_active_hitl_gate(
@@ -567,9 +754,20 @@ def render_active_hitl_gate(
                     if logs.strip():
                         st.code(logs, language="text")
                     status.update(label="Literature & Gap Synthesis ready!", state="complete")
+                clear_phase_error(info.project_id)
                 st.rerun()
             except Exception as exc:
-                st.error(f"Literature & Gap Search failed ({type(exc).__name__}): {exc}")
+                record_phase_error(
+                    info.project_id,
+                    phase_label="Phase 1 — Agent 2: Literature & Gap Search",
+                    error_text=f"{type(exc).__name__}: {exc}",
+                    retry_action={
+                        "mode": "resume",
+                        "payload": resume_val,
+                        "use_phase4": False,
+                    },
+                )
+                st.rerun()
 
     elif ckpt == "hitl_approve_gap":
         bib_count = _count_bib_entries(info.project_dir / "references.bib")
@@ -788,7 +986,7 @@ def render_export_and_artifact_hub(
                         key=f"hub_dl_ms_{info.project_id}_{path.name}",
                     )
 
-    if info.active_checkpoint is None:
+    if info.active_checkpoint is None and not info.pending_retry_nodes:
         if info.has_phase1_files and not info.has_phase2_files:
             with st.container(border=True):
                 st.markdown("#### Phase 1 Complete — Ready for Phase 2 (Research Architect)")
@@ -800,16 +998,26 @@ def render_export_and_artifact_hub(
                     ok, resolved_llm = _resolve_llm_or_show_error(llm_resolver)
                     if not ok:
                         return
-                    with st.status("Running Agent 3 (Research Architect & 300-DPI Figures)...", expanded=True):
-                        advance_completed_phase(
+                    try:
+                        with st.status("Running Agent 3 (Research Architect & 300-DPI Figures)...", expanded=True):
+                            advance_completed_phase(
+                                info.project_id,
+                                2,
+                                llm=resolved_llm,
+                                workspace_dir=workspace_dir,
+                                db_path=db_path,
+                                graph_opener=graph_opener,
+                            )
+                        clear_phase_error(info.project_id)
+                        st.rerun()
+                    except Exception as exc:
+                        record_phase_error(
                             info.project_id,
-                            2,
-                            llm=resolved_llm,
-                            workspace_dir=workspace_dir,
-                            db_path=db_path,
-                            graph_opener=graph_opener,
+                            phase_label="Phase 2 — Agent 3: Research Architect & Figures",
+                            error_text=f"{type(exc).__name__}: {exc}",
+                            retry_action={"mode": "advance", "target_phase": 2},
                         )
-                    st.rerun()
+                        st.rerun()
         elif info.has_phase2_files and not info.has_proposal_tex:
             with st.container(border=True):
                 st.markdown("#### Phase 2 Complete — Ready for Phase 3 (3-Round Review Committee)")
@@ -821,21 +1029,33 @@ def render_export_and_artifact_hub(
                     ok, resolved_llm = _resolve_llm_or_show_error(llm_resolver)
                     if not ok:
                         return
-                    with st.status("Running 3-Round Grant Review Committee...", expanded=True) as status:
-                        logs = advance_completed_phase(
+                    try:
+                        with st.status("Running 3-Round Grant Review Committee...", expanded=True) as status:
+                            logs = advance_completed_phase(
+                                info.project_id,
+                                3,
+                                llm=resolved_llm,
+                                workspace_dir=workspace_dir,
+                                db_path=db_path,
+                                graph_opener=graph_opener,
+                            )
+                            if logs.strip():
+                                st.code(logs, language="text")
+                            status.update(label="3-Round Review Complete!", state="complete")
+                        clear_phase_error(info.project_id)
+                        st.rerun()
+                    except Exception as exc:
+                        record_phase_error(
                             info.project_id,
-                            3,
-                            llm=resolved_llm,
-                            workspace_dir=workspace_dir,
-                            db_path=db_path,
-                            graph_opener=graph_opener,
+                            phase_label="Phase 3 — Agent 5: 3-Round Review Committee",
+                            error_text=f"{type(exc).__name__}: {exc}",
+                            retry_action={"mode": "advance", "target_phase": 3},
                         )
-                        if logs.strip():
-                            st.code(logs, language="text")
-                        status.update(label="3-Round Review Complete!", state="complete")
-                    st.rerun()
+                        st.rerun()
 
-    if info.active_checkpoint is None and (info.has_proposal_tex or info.has_phase2_files):
+    if info.active_checkpoint is None and not info.pending_retry_nodes and (
+        info.has_proposal_tex or info.has_phase2_files
+    ):
         with st.container(border=True):
             st.markdown("### Step 4 — On-Demand IMRaD Journal Manuscript Converter (Agent 6b)")
             st.caption(
@@ -876,24 +1096,39 @@ def render_export_and_artifact_hub(
                 combined_notes = "\n\n".join(
                     part for part in (file_notes.strip(), inline_notes.strip()) if part
                 )
-                with st.status(
-                    "Running Agent 6b (IMRaD Manuscript Converter & Results Synthesis Figure)...",
-                    expanded=True,
-                ) as status:
-                    logs = advance_completed_phase(
+                try:
+                    with st.status(
+                        "Running Agent 6b (IMRaD Manuscript Converter & Results Synthesis Figure)...",
+                        expanded=True,
+                    ) as status:
+                        logs = advance_completed_phase(
+                            info.project_id,
+                            4,
+                            target_journal=target_journal,
+                            research_outputs_notes=combined_notes,
+                            llm=resolved_llm,
+                            workspace_dir=workspace_dir,
+                            db_path=db_path,
+                            graph_opener=graph_opener,
+                        )
+                        if logs.strip():
+                            st.code(logs, language="text")
+                        status.update(label="IMRaD Draft Ready for HITL Review!", state="complete")
+                    clear_phase_error(info.project_id)
+                    st.rerun()
+                except Exception as exc:
+                    record_phase_error(
                         info.project_id,
-                        4,
-                        target_journal=target_journal,
-                        research_outputs_notes=combined_notes,
-                        llm=resolved_llm,
-                        workspace_dir=workspace_dir,
-                        db_path=db_path,
-                        graph_opener=graph_opener,
+                        phase_label="Phase 4 — Agent 6b: IMRaD Manuscript Converter",
+                        error_text=f"{type(exc).__name__}: {exc}",
+                        retry_action={
+                            "mode": "advance",
+                            "target_phase": 4,
+                            "target_journal": target_journal,
+                            "research_outputs_notes": combined_notes,
+                        },
                     )
-                    if logs.strip():
-                        st.code(logs, language="text")
-                    status.update(label="IMRaD Draft Ready for HITL Review!", state="complete")
-                st.rerun()
+                    st.rerun()
 
     st.divider()
     st.subheader("Workspace Artifact Explorer")

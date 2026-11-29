@@ -38,6 +38,32 @@ from src.ui_helpers import generate_secret_project_id, sanitize_project_id
 # Optional test hook so Streamlit AppTest reruns use an injected offline graph opener
 DEFAULT_GRAPH_OPENER: Optional[Callable[..., Any]] = None
 
+# Maps every non-HITL LangGraph node to (wizard_step, use_phase4, human_readable_phase_label)
+AGENT_NODE_RETRY_METADATA: dict[str, tuple[int, bool, str]] = {
+    "grant_analyst": (1, False, "Phase 1 — Agent 1: Grant Analyst"),
+    "lit_reviewer": (1, False, "Phase 1 — Agent 2: Literature & Gap Search"),
+    "refine_gap": (1, False, "Phase 1 — Agent 2: Research Gap Refinement"),
+    "research_architect": (2, False, "Phase 2 — Agent 3: Research Architect & Figures"),
+    "refine_design": (2, False, "Phase 2 — Agent 3: Research Design Refinement"),
+    "proposal_drafter": (2, False, "Phase 2 — Agent 4: Proposal Drafter"),
+    "init_review_loop": (3, False, "Phase 3 — Agent 5: 3-Round Review Committee"),
+    "review_committee": (3, False, "Phase 3 — Agent 5: 3-Round Review Committee"),
+    "revise_proposal": (3, False, "Phase 3 — Agent 5: Iterative Proposal Reviser"),
+    "polish_final_proposal": (3, False, "Phase 3 — Agent 5: Final Proposal Polish"),
+    "latex_exporter": (3, False, "Phase 3 — Agent 6a: Proposal Document Exporter"),
+    "manuscript_converter": (4, True, "Phase 4 — Agent 6b: IMRaD Manuscript Converter"),
+    "refine_manuscript": (4, True, "Phase 4 — Agent 6b: IMRaD Manuscript Refinement"),
+    "manuscript_latex_exporter": (4, True, "Phase 4 — Agent 6b: IMRaD Document Exporter"),
+}
+
+_PHASE4_STAGES = {
+    "manuscript_conversion",
+    "manuscript_review_hitl",
+    "manuscript_refinement",
+    "manuscript_latex_export",
+    "phase_4_complete",
+}
+
 
 def _resolve_db_path(
     *,
@@ -89,6 +115,9 @@ class ProjectInspection:
     has_manuscript_tex: bool = False
     last_modified: float = 0.0
     token_ledger: dict[str, Any] = field(default_factory=empty_token_ledger)
+    pending_retry_nodes: tuple[str, ...] = ()
+    retry_phase_label: Optional[str] = None
+    retry_use_phase4: bool = False
 
 
 def make_project_id(domain: str, pdf_filename: str) -> str:
@@ -198,17 +227,42 @@ def inspect_project(
     active_ckpt: Optional[str] = None
     intr_payload: dict[str, Any] = {}
     values: dict[str, Any] = {}
+    pending_retry_nodes: tuple[str, ...] = ()
+    retry_phase_label: Optional[str] = None
+    retry_use_phase4: bool = False
 
     if resolved_db.exists():
         try:
+            # First inspect with max_phase=3 unless Phase 4 artifacts/stages exist
+            has_p4_disk = (proj_dir / "manuscript_imrad.json").exists() or (
+                proj_dir / "manuscript.tex"
+            ).exists()
+            inspect_max_phase = 4 if has_p4_disk else 3
             with _open_configured_graph(
-                db_path=resolved_db, max_phase=4, graph_opener=graph_opener
+                db_path=resolved_db, max_phase=inspect_max_phase, graph_opener=graph_opener
             ) as graph:
                 snap = graph.get_state({"configurable": {"thread_id": safe_id}})
                 if snap and snap.values:
                     values = dict(snap.values)
+                # Re-open with max_phase=4 if checkpoint state is already in Phase 4
+                if inspect_max_phase == 3 and values.get("current_stage") in _PHASE4_STAGES:
+                    with _open_configured_graph(
+                        db_path=resolved_db, max_phase=4, graph_opener=graph_opener
+                    ) as graph_p4:
+                        snap = graph_p4.get_state({"configurable": {"thread_id": safe_id}})
+                        if snap and snap.values:
+                            values = dict(snap.values)
+
                 if snap and snap.next:
                     active_ckpt, intr_payload = _extract_interrupt_from_snapshot(snap)
+                    if active_ckpt is None:
+                        cur_stage = str(values.get("current_stage") or "")
+                        intentional_stop = (
+                            cur_stage == "phase_3_complete"
+                            and snap.next == ("manuscript_converter",)
+                        )
+                        if not intentional_stop:
+                            pending_retry_nodes = tuple(str(n) for n in snap.next if str(n))
         except Exception:
             pass
 
@@ -222,7 +276,13 @@ def inspect_project(
 
     review_hist = list(values.get("review_history") or []) or _load_review_history_from_disk(proj_dir)
 
-    if active_ckpt == "hitl_select_idea":
+    if pending_retry_nodes:
+        first_node = pending_retry_nodes[0]
+        step, retry_use_phase4, retry_phase_label = AGENT_NODE_RETRY_METADATA.get(
+            first_node, (1, False, f"Agent Node `{first_node}`")
+        )
+        badge = f"⚠️ Error — Retry Phase {step}"
+    elif active_ckpt == "hitl_select_idea":
         step, badge = 1, "HITL 1: Select Idea"
     elif active_ckpt == "hitl_approve_gap":
         step, badge = 1, "HITL 2: Approve Gaps"
@@ -263,6 +323,9 @@ def inspect_project(
         has_manuscript_tex=has_p4_tex,
         last_modified=last_mod,
         token_ledger=load_token_usage_ledger(proj_dir),
+        pending_retry_nodes=pending_retry_nodes,
+        retry_phase_label=retry_phase_label,
+        retry_use_phase4=retry_use_phase4,
     )
 
 
@@ -494,6 +557,46 @@ def advance_completed_phase(
         rec = record_token_usage_run(
             proj_dir,
             action_label=f"Advance to Phase {target_phase}",
+            model_name=model_hint,
+            events=cb.events,
+        )
+        return (buf.getvalue() + "\n" + format_run_token_summary(rec)).strip()
+    return buf.getvalue()
+
+
+def retry_interrupted_phase(
+    project_id: str,
+    *,
+    use_phase4: bool = False,
+    llm: Optional[Any] = None,
+    workspace_dir: Optional[str | Path] = None,
+    db_path: Optional[str | Path] = None,
+    graph_opener: Optional[Callable[..., Any]] = None,
+) -> str:
+    """Retry a failed/interrupted agent phase directly from its saved SqliteSaver checkpoint."""
+    safe_id = sanitize_project_id(project_id)
+    resolved_db = _resolve_db_path(
+        project_id=safe_id, db_path=db_path, workspace_dir=workspace_dir
+    )
+    proj_dir = get_project_workspace(safe_id, workspace_dir=workspace_dir)
+    model_hint = _infer_model_name(llm)
+    cb = TokenUsageCallback(default_model=model_hint)
+    config: dict[str, Any] = {"configurable": {"thread_id": safe_id}, "callbacks": [cb]}
+
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        with _open_configured_graph(
+            db_path=resolved_db,
+            max_phase=4 if use_phase4 else 3,
+            llm=llm,
+            graph_opener=graph_opener,
+        ) as graph:
+            graph.invoke(None, config=config)
+
+    if cb.events:
+        rec = record_token_usage_run(
+            proj_dir,
+            action_label="Retry Agent Phase",
             model_name=model_hint,
             events=cb.events,
         )
