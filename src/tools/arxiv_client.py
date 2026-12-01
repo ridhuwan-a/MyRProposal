@@ -120,6 +120,7 @@ def parse_arxiv_atom_feed(
         )
 
         url = raw_id or f"https://arxiv.org/abs/{short_id}"
+        oa_pdf_url = f"https://arxiv.org/pdf/{short_id}.pdf" if short_id else None
         venue = f"arXiv preprint ({primary_cat})" if primary_cat else "arXiv preprint"
         bibtex_key = generate_bibtex_key(authors=authors, year=year, title=title)
         bibtex = build_arxiv_bibtex(
@@ -149,6 +150,7 @@ def parse_arxiv_atom_feed(
                 bibtex=bibtex,
                 doi_verified=False,
                 is_preprint=True,
+                oa_pdf_url=oa_pdf_url,
             )
         )
     return papers

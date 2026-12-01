@@ -53,17 +53,32 @@ def _strip_latex_cites_for_figure(text: str) -> str:
     return re.sub(r"\s+", " ", cleaned).strip()
 
 
+def _wrap_full_lines(text: str, width: int) -> list[str]:
+    """Wrap text on whole-word boundaries without mid-word splitting or truncation."""
+    clean = _strip_latex_cites_for_figure(text)
+    if not clean:
+        return ["—"]
+    lines = textwrap.wrap(
+        clean, width=max(10, width), break_long_words=False, break_on_hyphens=False
+    )
+    return lines or [clean]
+
+
 def _wrap_block(text: str, width: int, max_lines: int = 7) -> str:
-    """Wrap text cleanly without overflowing boxes; truncate gracefully only if extreme."""
+    """Wrap text cleanly on word boundaries; truncate only at whole words if extreme."""
     clean = _strip_latex_cites_for_figure(text)
     if not clean:
         return "—"
     wrapped_lines = textwrap.wrap(
-        clean, width=width, break_long_words=True, break_on_hyphens=True
+        clean, width=max(10, width), break_long_words=False, break_on_hyphens=False
     )
     if len(wrapped_lines) > max_lines:
-        wrapped_lines = wrapped_lines[:max_lines]
-        wrapped_lines[-1] = wrapped_lines[-1][: max(3, width - 3)].rstrip() + "..."
+        kept = wrapped_lines[:max_lines]
+        last = kept[-1].rstrip(".,;: ")
+        if len(last) > width - 3 and " " in last:
+            last = last.rsplit(" ", 1)[0].rstrip(".,;: ")
+        kept[-1] = f"{last}..."
+        wrapped_lines = kept
     return "\n".join(wrapped_lines)
 
 
@@ -325,9 +340,25 @@ def generate_milestones_png(
 
     horizon = max(total_months, max(m.target_month for m in parsed_ms))
     n_ms = len(parsed_ms)
-    fig_width = max(13.5, 2.35 * n_ms)
+    wrap_w = 30 if n_ms >= 5 else 36
+
+    # Pre-wrap milestone card text on whole words without mid-word truncation
+    prepared_cards: list[tuple[str, int]] = []
+    for ms in parsed_ms:
+        hdr_lines = _wrap_full_lines(
+            f"{ms.milestone_id}: {ms.title} (Month {ms.target_month})", width=wrap_w
+        )
+        deliv_lines = _wrap_full_lines(f"Deliverable: {ms.deliverable}", width=wrap_w)
+        kpi_lines = _wrap_full_lines(f"KPI: {ms.kpi_metric}", width=wrap_w)
+        card_lines = hdr_lines + ["—"] + deliv_lines + kpi_lines
+        prepared_cards.append(("\n".join(card_lines), len(card_lines)))
+
+    max_card_lines = max((cnt for _, cnt in prepared_cards), default=6)
+    extra_card_pad = max(0.0, (max_card_lines - 6) * 0.16)
+
+    fig_width = max(14.2, 2.65 * n_ms)
     use_two_tiers_per_side = n_ms > 6
-    fig_height = 6.8 if use_two_tiers_per_side else 5.8
+    fig_height = (7.6 if use_two_tiers_per_side else 6.5) + extra_card_pad * 1.4
 
     with plt.rc_context(_BASE_RCPARAMS):
         fig, ax = plt.subplots(figsize=(fig_width, fig_height), dpi=300)
@@ -351,39 +382,65 @@ def generate_milestones_png(
                 zorder=2,
             )
 
-            # Subtle quarter ticks along the timeline spine
+            # Determine upper/lower placement of milestones first so tick labels never collide with badges
+            upper_ms_months = [
+                float(min(max(1, ms.target_month), horizon))
+                for i, ms in enumerate(parsed_ms)
+                if i % 2 == 0
+            ]
+            lower_ms_months = [
+                float(min(max(1, ms.target_month), horizon))
+                for i, ms in enumerate(parsed_ms)
+                if i % 2 == 1
+            ]
+
+            # Subtle quarter ticks along the timeline spine (offset away from milestone badges)
             q_step = 3 if horizon <= 36 else 6
             for m_tick in range(q_step, horizon + 1, q_step):
                 ax.plot(
                     [m_tick, m_tick],
-                    [-0.09, 0.09],
+                    [-0.08, 0.08],
                     color="#64748B",
                     linewidth=1.0,
                     zorder=2,
                 )
+                near_lower = any(abs(mx - m_tick) < 1.15 for mx in lower_ms_months)
+                near_upper = any(abs(mx - m_tick) < 1.15 for mx in upper_ms_months)
+                if near_lower and not near_upper:
+                    tick_y, tick_va = 0.13, "bottom"
+                elif not near_lower:
+                    tick_y, tick_va = -0.13, "top"
+                else:
+                    # Both upper and lower milestones already mark this exact month on the spine
+                    continue
                 ax.text(
                     m_tick,
-                    -0.23,
+                    tick_y,
                     f"M{m_tick}",
                     ha="center",
-                    va="top",
-                    fontsize=8.0,
-                    color="#475569",
+                    va=tick_va,
+                    fontsize=7.6,
+                    color="#64748B",
+                    zorder=2,
                 )
 
-            # Evenly spaced horizontal card centers across [1.4, horizon - 0.2] to guarantee ZERO overlap
+            # Evenly spaced horizontal card centers across [1.6, horizon - 0.3] to guarantee ZERO overlap
             if n_ms == 1:
                 card_xs = [horizon / 2.0]
             else:
                 left_slot = 1.6
-                right_slot = max(left_slot + 1.0, float(horizon) - 0.4)
+                right_slot = max(left_slot + 1.0, float(horizon) - 0.3)
                 slot_span = (right_slot - left_slot) / (n_ms - 1)
                 card_xs = [left_slot + i * slot_span for i in range(n_ms)]
 
-            upper_levels = [1.32, 2.35] if use_two_tiers_per_side else [1.35]
-            lower_levels = [-1.32, -2.35] if use_two_tiers_per_side else [-1.35]
+            base_tier_1 = 1.62 + extra_card_pad * 0.55
+            base_tier_2 = 2.88 + extra_card_pad * 1.15
+            upper_levels = [base_tier_1, base_tier_2] if use_two_tiers_per_side else [base_tier_1]
+            lower_levels = [-base_tier_1, -base_tier_2] if use_two_tiers_per_side else [-base_tier_1]
 
-            for idx, (ms, card_x) in enumerate(zip(parsed_ms, card_xs)):
+            for idx, (ms, card_x, (card_body, line_cnt)) in enumerate(
+                zip(parsed_ms, card_xs, prepared_cards)
+            ):
                 color = ACADEMIC_PHASE_PALETTE[idx % len(ACADEMIC_PHASE_PALETTE)]
                 is_upper = idx % 2 == 0
                 tier_idx = (idx // 2) % len(upper_levels)
@@ -404,10 +461,11 @@ def generate_milestones_png(
                 )
 
                 # Leader line from exact target_month on spine to the evenly-spaced callout card
-                y_anchor_edge = card_y - 0.42 if is_upper else card_y + 0.42
+                card_half_h = 0.24 + 0.08 * line_cnt
+                y_anchor_edge = card_y - card_half_h if is_upper else card_y + card_half_h
                 ax.plot(
                     [marker_x, card_x],
-                    [0.08 if is_upper else -0.08, y_anchor_edge],
+                    [0.09 if is_upper else -0.09, y_anchor_edge],
                     color=color,
                     linestyle="-",
                     linewidth=1.35,
@@ -415,39 +473,27 @@ def generate_milestones_png(
                     zorder=3,
                 )
 
-                # Month pill near marker
-                pill_y = 0.24 if is_upper else -0.38
+                # Offset milestone badge cleanly above/below the spine & quarter ticks so they NEVER collide
+                pill_frac = 0.34
+                pill_x = marker_x + pill_frac * (card_x - marker_x)
+                pill_y = 0.52 if is_upper else -0.52
                 ax.text(
-                    marker_x,
+                    pill_x,
                     pill_y,
-                    f"M{ms.target_month}",
+                    f"{ms.milestone_id} (M{ms.target_month})",
                     ha="center",
                     va="center",
-                    fontsize=7.8,
+                    fontsize=7.6,
                     fontweight="bold",
                     color=color,
                     bbox=dict(
-                        boxstyle="round,pad=0.18",
+                        boxstyle="round,pad=0.20",
                         facecolor="white",
                         edgecolor=color,
-                        lw=0.8,
+                        lw=0.9,
                     ),
                     zorder=6,
                 )
-
-                wrap_w = 26 if n_ms >= 5 else 32
-                header_line = _wrap_block(
-                    f"{ms.milestone_id}: {ms.title} (Month {ms.target_month})",
-                    width=wrap_w,
-                    max_lines=2,
-                )
-                deliv_line = _wrap_block(
-                    f"Deliverable: {ms.deliverable}", width=wrap_w, max_lines=3
-                )
-                kpi_line = _wrap_block(
-                    f"KPI: {ms.kpi_metric}", width=wrap_w, max_lines=2
-                )
-                card_body = f"{header_line}\n—\n{deliv_line}\n{kpi_line}"
 
                 ax.text(
                     card_x,
@@ -455,11 +501,11 @@ def generate_milestones_png(
                     card_body,
                     ha="center",
                     va="center",
-                    fontsize=8.3,
+                    fontsize=8.2,
                     color="#0F172A",
-                    linespacing=1.28,
+                    linespacing=1.26,
                     bbox=dict(
-                        boxstyle="round,pad=0.48,rounding_size=0.18",
+                        boxstyle="round,pad=0.46,rounding_size=0.18",
                         facecolor="#F8FAFC",
                         edgecolor=color,
                         linewidth=1.5,
@@ -467,8 +513,8 @@ def generate_milestones_png(
                     zorder=6,
                 )
 
-            y_bound = 3.25 if use_two_tiers_per_side else 2.45
-            ax.set_xlim(-0.4, float(horizon) + 1.8)
+            y_bound = (3.85 if use_two_tiers_per_side else 2.75) + extra_card_pad * 1.15
+            ax.set_xlim(-0.5, float(horizon) + 1.9)
             ax.set_ylim(-y_bound, y_bound)
             ax.axis("off")
 
@@ -884,9 +930,66 @@ def generate_conceptual_framework_png(
     hyps = cf.propositions_or_hypotheses[:4]
 
     fig_w = 14.6
-    body_h = max(3.6, 1.45 * max_col_items + (1.35 if has_moderators else 0.0))
-    hyp_h = 0.55 + 0.28 * max(1, len(hyps))
-    fig_h = 1.45 + body_h + hyp_h
+
+    # Wrap banner title cleanly across 1–3 lines and auto-scale font size so text NEVER clips horizontally
+    raw_banner_title = (
+        f"Conceptual Framework — {_strip_latex_cites_for_figure(cf.theory_name)}  "
+        f"[Paradigm: {norm_paradigm.capitalize()}]"
+    )
+    banner_lines = _wrap_full_lines(raw_banner_title, width=80)
+    if len(banner_lines) == 1:
+        header_fs = 11.4 if len(banner_lines[0]) <= 68 else 10.3
+        banner_h = 0.68
+    elif len(banner_lines) == 2:
+        header_fs = 10.2
+        banner_h = 0.92
+    else:
+        header_fs = 9.2
+        banner_h = 0.44 + 0.24 * len(banner_lines)
+    banner_text = "\n".join(banner_lines)
+
+    # Pre-wrap construct boxes & compute dynamic heights from wrapped line counts (zero mid-word truncation)
+    def _prepare_column_specs(
+        items: list[ConstructOrDimension],
+    ) -> tuple[list[tuple[str, float]], float]:
+        if not items:
+            return [], 0.0
+        specs: list[tuple[str, float]] = []
+        gap = 0.24
+        for item in items:
+            title_lns = _wrap_full_lines(f"{item.name}  [{item.role}]", width=33)
+            def_lns = _wrap_full_lines(item.operational_definition_or_indicator, width=37)
+            all_lns = title_lns + def_lns
+            req_bh = max(0.92, 0.34 + 0.20 * len(all_lns))
+            specs.append(("\n".join(all_lns), req_bh))
+        col_req_h = sum(bh for _, bh in specs) + gap * max(0, len(specs) - 1)
+        return specs, col_req_h
+
+    left_specs, left_h = _prepare_column_specs(left_group)
+    mid_specs, mid_h = _prepare_column_specs(mid_group)
+    right_specs, right_h = _prepare_column_specs(right_group)
+
+    mod_lines: list[str] = []
+    mod_h = 0.0
+    if has_moderators:
+        mod_raw = " | ".join(
+            f"{m.name}: {m.operational_definition_or_indicator}" for m in mod_group[:2]
+        )
+        mod_lines = ["MODERATING CONDITION(S)"] + _wrap_full_lines(mod_raw, width=48)
+        mod_h = max(0.84, 0.30 + 0.20 * len(mod_lines))
+
+    wrapped_hyps: list[str] = []
+    total_hyp_lines = 0
+    for h in hyps:
+        h_lns = _wrap_full_lines(h, width=122)
+        wrapped_hyps.append("• " + "\n  ".join(h_lns))
+        total_hyp_lines += len(h_lns)
+
+    hyp_h = (0.38 + 0.24 * max(1, total_hyp_lines)) if hyps else 0.20
+    col_area_h = max(2.8, left_h, mid_h, right_h)
+    mod_band_h = (mod_h + 0.38) if has_moderators else 0.0
+    body_h = col_area_h + mod_band_h + 0.55
+    fig_h = banner_h + 0.85 + body_h + hyp_h
 
     with plt.rc_context(_BASE_RCPARAMS):
         fig, ax = plt.subplots(figsize=(fig_w, fig_h), dpi=300)
@@ -896,10 +999,11 @@ def generate_conceptual_framework_png(
             ax.axis("off")
 
             # Top Theory & Paradigm Header Banner
+            banner_bot = fig_h - banner_h - 0.22
             banner = FancyBboxPatch(
-                (0.35, fig_h - 0.92),
+                (0.35, banner_bot),
                 fig_w - 0.70,
-                0.68,
+                banner_h,
                 boxstyle="round,pad=0.04,rounding_size=0.09",
                 facecolor="#1F4E79",
                 edgecolor="#1F4E79",
@@ -909,14 +1013,14 @@ def generate_conceptual_framework_png(
             ax.add_patch(banner)
             ax.text(
                 fig_w / 2.0,
-                fig_h - 0.58,
-                f"Conceptual Framework — {_strip_latex_cites_for_figure(cf.theory_name)}  "
-                f"[Paradigm: {norm_paradigm.capitalize()}]",
+                banner_bot + banner_h / 2.0,
+                banner_text,
                 ha="center",
                 va="center",
-                fontsize=11.8,
+                fontsize=header_fs,
                 fontweight="bold",
                 color="white",
+                linespacing=1.22,
                 zorder=4,
             )
 
@@ -929,7 +1033,7 @@ def generate_conceptual_framework_png(
             ]
 
             # Column subheaders
-            sub_y = fig_h - 1.42
+            sub_y = banner_bot - 0.36
             for (cx, ctitle), (b_col, _) in zip(zip(col_xs, col_titles), col_colors):
                 ax.text(
                     cx + box_w / 2.0,
@@ -942,27 +1046,27 @@ def generate_conceptual_framework_png(
                     color=b_col,
                 )
 
-            area_top = sub_y - 0.28 - (1.15 if has_moderators else 0.0)
-            area_bottom = hyp_h + 0.38
+            area_top = sub_y - 0.28 - mod_band_h
+            area_bottom = hyp_h + 0.35
 
             def _draw_column_boxes(
-                items: list[ConstructOrDimension],
+                specs: list[tuple[str, float]],
                 x_left: float,
                 border_col: str,
                 fill_col: str,
             ) -> list[tuple[float, float, float, float]]:
-                if not items:
+                if not specs:
                     return []
-                n = len(items)
+                n = len(specs)
                 avail_h = max(1.4, area_top - area_bottom)
                 gap = 0.24 if n > 1 else 0.0
-                bh = min(1.38, max(0.88, (avail_h - gap * (n - 1)) / n))
-                total_used = n * bh + (n - 1) * gap
+                total_used = sum(bh for _, bh in specs) + (n - 1) * gap
                 start_top = area_bottom + (avail_h + total_used) / 2.0
 
                 coords: list[tuple[float, float, float, float]] = []
-                for idx, item in enumerate(items):
-                    y_top = start_top - idx * (bh + gap)
+                cur_top = start_top
+                for txt, bh in specs:
+                    y_top = cur_top
                     y_bot = y_top - bh
                     yc = (y_top + y_bot) / 2.0
                     patch = FancyBboxPatch(
@@ -976,10 +1080,6 @@ def generate_conceptual_framework_png(
                         zorder=3,
                     )
                     ax.add_patch(patch)
-                    txt = (
-                        f"{_wrap_block(item.name, width=30, max_lines=2)}  [{item.role}]\n"
-                        f"{_wrap_block(item.operational_definition_or_indicator, width=35, max_lines=3)}"
-                    )
                     ax.text(
                         x_left + box_w / 2.0,
                         yc,
@@ -992,11 +1092,12 @@ def generate_conceptual_framework_png(
                         zorder=4,
                     )
                     coords.append((x_left, x_left + box_w, yc, y_top))
+                    cur_top = y_bot - gap
                 return coords
 
-            left_coords = _draw_column_boxes(left_group, col_xs[0], *col_colors[0])
-            mid_coords = _draw_column_boxes(mid_group, col_xs[1], *col_colors[1])
-            right_coords = _draw_column_boxes(right_group, col_xs[2], *col_colors[2])
+            left_coords = _draw_column_boxes(left_specs, col_xs[0], *col_colors[0])
+            mid_coords = _draw_column_boxes(mid_specs, col_xs[1], *col_colors[1])
+            right_coords = _draw_column_boxes(right_specs, col_xs[2], *col_colors[2])
 
             # Directional arrows: Left -> Mid -> Right (or Left -> Right directly if no mediators)
             if mid_coords:
@@ -1041,10 +1142,6 @@ def generate_conceptual_framework_png(
             # Moderator boxes at upper center with dashed moderating arrows onto causal paths
             if has_moderators:
                 mod_y_bot = area_top + 0.25
-                mod_h = 0.82
-                mod_text = " | ".join(
-                    f"{m.name}: {m.operational_definition_or_indicator}" for m in mod_group[:2]
-                )
                 mod_box = FancyBboxPatch(
                     (col_xs[1] - 0.35, mod_y_bot),
                     box_w + 0.70,
@@ -1060,12 +1157,13 @@ def generate_conceptual_framework_png(
                 ax.text(
                     col_xs[1] + box_w / 2.0,
                     mod_y_bot + mod_h / 2.0,
-                    "MODERATING CONDITION(S)\n" + _wrap_block(mod_text, width=44, max_lines=2),
+                    "\n".join(mod_lines),
                     ha="center",
                     va="center",
                     fontsize=8.2,
                     fontweight="bold",
                     color="#7C2D12",
+                    linespacing=1.22,
                     zorder=4,
                 )
                 target_y = (area_top + area_bottom) / 2.0 + 0.25
@@ -1095,9 +1193,7 @@ def generate_conceptual_framework_png(
                     zorder=3,
                 )
                 ax.add_patch(hyp_panel)
-                hyp_lines = "\n".join(
-                    f"• {_wrap_block(h, width=125, max_lines=1)}" for h in hyps
-                )
+                hyp_lines = "\n".join(wrapped_hyps)
                 ax.text(
                     0.80,
                     0.18 + (hyp_h - 0.12) / 2.0,

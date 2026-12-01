@@ -113,7 +113,7 @@ def _render_sidebar_model_and_key_selector(cloud_mode: bool) -> Callable[[], Any
         if model_choice == CUSTOM_MODEL_SENTINEL:
             custom_model = st.text_input(
                 "Custom Model ID",
-                placeholder="e.g., gemini-3.8-flash, deepseek-v4-pro, qwen3.8-max",
+                placeholder="e.g., gemini-2.5-flash, deepseek-chat, qwen-max, gpt-4.1",
                 key=f"ui_custom_model_{provider}",
             )
             resolved_model = custom_model.strip()

@@ -44,22 +44,119 @@ Design a methodologically rigorous research architecture satisfying strict acade
 3. **Paradigm Enforcement (`paradigm_positioning`):**
    - If `REQUESTED_PARADIGM` is provided (`positivism`, `interpretivism`, or `pragmatism`), enforce it strictly (`was_auto_recommended=False`). If `None`, recommend the best-fitting paradigm (`was_auto_recommended=True`) with explicit `ontology`, `epistemology`, and `methodological_fit_justification`.
    - **Positivism:** Enforce testable hypotheses (`H1..Hn`), variable operationalization (`IV`, `Mediator`, `Moderator`, `DV`), power/sample adequacy, and econometric/statistical identification (including endogeneity/robustness checks).
-   - **Interpretivism:** Enforce purposive/theoretical sampling, thematic saturation justification, semi-structured interview/observation protocol, multi-stage coding, and Lincoln & Guba trustworthiness criteria (credibility, transferability, dependability, confirmability).
+   - **Interpretivism:** Enforce purposive/theoretical sampling, thematic saturation (or information power) justification, semi-structured interview/observation protocol, reflexive/inductive thematic analysis (e.g., Braun & Clarke), and true interpretivist trustworthiness: **reflexive journaling, peer debriefing, thick description, member checking, and dependability/confirmability audit trails**. **STRICTLY FORBID** positivist coding reliability metrics under `interpretivism` — NEVER include Cohen's kappa (`kappa >= 0.80`), Krippendorff's alpha, intraclass correlation, or positivist inter-coder/inter-rater reliability percentages.
    - **Pragmatism:** Enforce a named Mixed-Methods design (e.g., Explanatory Sequential `QUAN -> qual` or Exploratory Sequential `QUAL -> quan`), strand weighting, and explicit joint-display / meta-inference integration point.
 4. **Theoretical & Conceptual Framework (`conceptual_framework`):**
    - Use `THEORETICAL_LENS` if provided (or propose & justify the strongest scholarly theory if `None`).
    - Specify `core_constructs_or_variables` with explicit `role` (`IV`, `Mediator`, `Moderator`, `DV` or `Theoretical Lens`, `Core Dimension`, `Phenomenon`) and `operational_definition_or_indicator`, plus `propositions_or_hypotheses`.
 5. **Data & Budget Realism (`methodology`, `gantt_tasks`, `milestones`, `budget_table`):**
    - If `KNOWN_DATASETS_OR_SAMPLE` is specified, anchor all sampling and empirical tasks strictly to those datasets/samples — NEVER invent inaccessible proprietary databases.
-   - Respect `GRANT_CONSTRAINTS` (`duration_months`, `budget_ceiling`, `team_and_kpis`) across 6-10 `gantt_tasks`, chronological `milestones`, and an itemized `budget_table` (`Talent / GRA`, `Data & Fieldwork`, `Travel & Conferences`, `Publication & Open-Access Fees`, `Research Services`) whose sum is strictly `<= budget_ceiling`.
+   - Respect `GRANT_CONSTRAINTS` (`duration_months`, `budget_ceiling`, `team_and_kpis`) across 6-10 `gantt_tasks`, chronological `milestones`, and an itemized `budget_table` preserving official grant vote codes where applicable (e.g., `Vot 11000`, `Vot 21000`, `Vot 27000`, `Vot 29000`) without repeating category text verbatim in justification, with sum strictly `<= budget_ceiling`.
 6. **Detailed Visuals:** Populate 3-5 `detailed_flowchart_stages`, plus standalone `flowchart_mermaid` (double-quoted labels `["..."]`) and `gantt_mermaid`."""
 
 
 REFINE_DESIGN_SYSTEM_PROMPT = """You are Agent 3 (Research Architect) revising the Research Design based on Human-in-the-Loop feedback (`DESIGN_FEEDBACK`).
 Incorporate every requested change while preserving:
 - Strict 1-to-1 `RQ1..RQn` <-> `RO1..ROn` <-> `alignment_matrix`.
-- Paradigm coherence (`positivism`, `interpretivism`, or `pragmatism`), `conceptual_framework`, data realism (`KNOWN_DATASETS_OR_SAMPLE`), and `budget_table` strictly `<= budget_ceiling`.
+- Paradigm coherence (`positivism`, `interpretivism`, or `pragmatism`), `conceptual_framework`, data realism (`KNOWN_DATASETS_OR_SAMPLE`), and `budget_table` strictly `<= budget_ceiling` (preserving official `Vot` codes without duplicate text).
+- Under `interpretivism` (especially Reflexive Thematic Analysis / Braun & Clarke), NEVER use positivist inter-coder reliability metrics such as Cohen's kappa (`kappa >= 0.80`); enforce reflexive journaling, peer debriefing, thick description, member checking, and audit trails.
 - Strict citation hygiene: ONLY cite `\\cite{key}` entries present in `ALLOWED_BIBTEX_KEYS`."""
+
+
+_POSITIVIST_CODING_PATTERNS: list[tuple[re.Pattern[str], str]] = [
+    (
+        re.compile(
+            r"\b(?:inter[- ]?(?:coder|rater)\s+(?:reliability|agreement)\s*(?:\([^)]*\))?(?:\s*(?:with|via|using|targeting|of|at)\s*cohen['’]?s\s+kappa[^.,;)]*)?)",
+            re.IGNORECASE,
+        ),
+        "interpretivist trustworthiness via reflexive journaling, peer debriefing, and audit trails",
+    ),
+    (
+        re.compile(
+            r"\bcohen['’]?s\s+kappa\s*(?:\([^)]*\)|(?:>=|≥|>|=|of|above)\s*0?\.\d+)?",
+            re.IGNORECASE,
+        ),
+        "reflexive peer debriefing and dependability audit trail",
+    ),
+    (
+        re.compile(
+            r"(?:\(\s*)?(?:kappa|κ)\s*(?:>=|≥|>|=)\s*0?\.\d+(?:\s*\))?",
+            re.IGNORECASE,
+        ),
+        "documented reflexive audit trail",
+    ),
+    (
+        re.compile(
+            r"\bkrippendorff['’]?s\s+alpha\s*(?:\([^)]*\)|(?:>=|≥|>|=)\s*0?\.\d+)?",
+            re.IGNORECASE,
+        ),
+        "collaborative reflexive sense-checking and audit trail",
+    ),
+]
+
+
+def scrub_positivist_metrics_for_interpretivism(text: str) -> str:
+    """Remove positivist inter-coder reliability metrics (e.g., Cohen's kappa) from interpretivist text."""
+    if not text:
+        return ""
+    cleaned = text
+    for pattern, repl in _POSITIVIST_CODING_PATTERNS:
+        cleaned = pattern.sub(repl, cleaned)
+    cleaned = re.sub(r"\(\s*\)", "", cleaned)
+    cleaned = re.sub(r"[ \t]+([.,;:!?])", r"\1", cleaned)
+    cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
+    return cleaned.strip()
+
+
+def deduplicate_budget_item_fields(category: str, justification: str) -> tuple[str, str]:
+    """Preserve official grant budget codes (e.g. Vot 11000) while removing duplicate repeated phrases."""
+    cat = re.sub(r"\s+", " ", (category or "").strip())
+    just = re.sub(r"\s+", " ", (justification or "").strip())
+
+    # Collapse repeated Vote/Vot tags within category itself (e.g., "Vot 11000 - Salary (Vot 11000)")
+    vot_matches = list(re.finditer(r"\bVot(?:e)?\s*(\d{5})\b", cat, flags=re.IGNORECASE))
+    if vot_matches:
+        seen_codes: list[str] = []
+        for m in vot_matches:
+            code = m.group(1)
+            if code not in seen_codes:
+                seen_codes.append(code)
+        # Normalize "Vote 11000" -> "Vot 11000" while keeping single canonical occurrence
+        cat = re.sub(r"\bVote\s+(\d{5})\b", r"Vot \1", cat, flags=re.IGNORECASE)
+        for code in seen_codes:
+            dup_paren = re.compile(rf"\s*[\(\[-]\s*Vot\s*{code}\s*[\)\]]?", flags=re.IGNORECASE)
+            if len(re.findall(rf"\bVot\s*{code}\b", cat, flags=re.IGNORECASE)) > 1:
+                # Remove trailing duplicate parenthetical Vot tag
+                cat = dup_paren.sub("", cat, count=1).strip(" -–—:")
+
+    just = re.sub(r"\bVote\s+(\d{5})\b", r"Vot \1", just, flags=re.IGNORECASE)
+
+    # If justification repeats the exact category prefix, strip the redundant prefix
+    if cat and just:
+        cat_norm = cat.lower().rstrip(".:;-–— ")
+        if just.lower().startswith(cat_norm):
+            remainder = just[len(cat_norm) :].lstrip(" .:;-–—")
+            if len(remainder) >= 12:
+                just = remainder[0].upper() + remainder[1:]
+        # Also collapse accidental duplicated halves "X. X." or "X — X"
+        half_match = re.match(r"^(.{12,}?)(?:\s*[-–—|.;]\s*)\1\.?$", just, flags=re.IGNORECASE)
+        if half_match:
+            just = half_match.group(1).strip()
+            if not just.endswith("."):
+                just += "."
+        # Strip leading duplicate Vot code in justification if already shown in category
+        for m in re.finditer(r"\b(Vot\s*\d{5})\b", cat, flags=re.IGNORECASE):
+            vcode = re.sub(r"\s+", " ", m.group(1))
+            just = re.sub(
+                rf"^\s*{re.escape(vcode)}\s*[:\-–—]?\s*",
+                "",
+                just,
+                flags=re.IGNORECASE,
+            ).strip()
+            if just:
+                just = just[0].upper() + just[1:]
+
+    return cat, just
 
 
 def parse_bib_keys_from_file(bib_path: Optional[Path]) -> set[str]:
@@ -375,7 +472,7 @@ def _normalize_paradigm_positioning(
             "Socially constructed, context-bound realities shaped through actor meaning-making and institutional practices.",
             "Inductive and abductive co-construction of situated knowledge via rich qualitative inquiry.",
             "Captures nuanced stakeholder lived experiences and institutional sense-making inaccessible to purely numeric proxies.",
-            "Purposive/theoretical sampling until thematic saturation, semi-structured interview & observation protocol, multi-stage coding, and Lincoln & Guba trustworthiness (credibility, transferability, dependability, confirmability).",
+            "Purposive/theoretical sampling until thematic saturation, semi-structured interview & observation protocol, reflexive thematic analysis, and interpretivist trustworthiness (reflexive journaling, peer debriefing, thick description, member checking, and audit trails).",
         ),
         "pragmatism": (
             "Pluralistic, problem-centered reality integrating objective structural patterns with contextual actor perspectives.",
@@ -399,9 +496,20 @@ def _normalize_paradigm_positioning(
     rigor_text = sanitize_verified_citations(
         raw_pos.strand_design_or_rigor_protocol, valid_bib_keys
     )
+    if chosen == "interpretivism":
+        rigor_text = scrub_positivist_metrics_for_interpretivism(rigor_text)
     # Guarantee paradigm-specific methodological markers are always explicitly articulated
-    if chosen == "interpretivism" and "saturation" not in rigor_text.lower():
-        rigor_text = f"{rigor_text} Enforces purposive sampling, saturation justification, and Lincoln & Guba trustworthiness."
+    if chosen == "interpretivism" and (
+        "saturation" not in rigor_text.lower()
+        or not any(
+            k in rigor_text.lower()
+            for k in ("reflexiv", "debrief", "member check", "thick description", "audit")
+        )
+    ):
+        rigor_text = (
+            f"{rigor_text} Enforces purposive sampling, saturation justification, reflexive journaling, "
+            "peer debriefing, thick description, member checking, and dependability/confirmability audit trails."
+        ).strip()
     elif chosen == "pragmatism" and not any(
         k in rigor_text.lower() for k in ("quan", "qual", "sequential", "convergent", "joint")
     ):
@@ -530,11 +638,10 @@ def _normalize_and_cap_budget_table(
     if not raw_budget:
         target_total = round(effective_cap * 0.98, 2)
         shares = [
-            ("Talent & Postgraduate GRA Stipend (Vote 11000)", 0.48, f"Postgraduate GRA stipend & research assistance{team_note}."),
-            ("Data Acquisition, Survey & Fieldwork (Vote 21000/29000)", 0.22, "Primary fieldwork, sampling logistics, and dataset licensing."),
-            ("Conferences & Research Dissemination Travel (Vote 21000)", 0.10, "Domestic/international academic conference presentations."),
-            ("Indexed Q1 Open-Access & Publication Fees (Vote 29000)", 0.12, f"Article processing charges & editorial proofreading{team_note}."),
-            ("Specialized Computing, Software & Ethics Governance (Vote 27000/29000)", 0.08, "Statistical/econometric compute & transcription/validation tools."),
+            ("Vot 11000 — Talent & Postgraduate GRA Stipend", 0.48, f"Postgraduate GRA monthly stipend and dedicated research assistance{team_note}."),
+            ("Vot 21000 — Domestic Fieldwork & Conference Travel", 0.14, "Multi-site fieldwork travel, accommodation, and academic conference dissemination."),
+            ("Vot 27000 — Research Supplies & Data Materials", 0.10, "Survey instruments, archival data materials, and fieldwork consumables."),
+            ("Vot 29000 — Professional Services, Software & Open-Access APCs", 0.28, f"Indexed Q1 open-access publication fees, transcription/software licensing, and governance services{team_note}."),
         ]
         items = [
             BudgetLineItem(
@@ -545,14 +652,18 @@ def _normalize_and_cap_budget_table(
             for cat, ratio, just in shares
         ]
     else:
-        items = [
-            BudgetLineItem(
-                category=sanitize_verified_citations(b.category, valid_bib_keys),
-                amount=round(max(0.0, float(b.amount)), 2),
-                justification=sanitize_verified_citations(b.justification, valid_bib_keys),
+        items = []
+        for b in raw_budget:
+            cat_clean = sanitize_verified_citations(b.category, valid_bib_keys)
+            just_clean = sanitize_verified_citations(b.justification, valid_bib_keys)
+            cat_dedup, just_dedup = deduplicate_budget_item_fields(cat_clean, just_clean)
+            items.append(
+                BudgetLineItem(
+                    category=cat_dedup,
+                    amount=round(max(0.0, float(b.amount)), 2),
+                    justification=just_dedup,
+                )
             )
-            for b in raw_budget
-        ]
 
     if budget_ceiling is not None and budget_ceiling > 0:
         current_sum = sum(i.amount for i in items)
@@ -687,6 +798,34 @@ def validate_and_normalize_research_design(
         clean_methodology,
         valid_bib_keys,
     )
+    if paradigm_pos.selected_paradigm == "interpretivism":
+        clean_methodology = MethodologyDesign(
+            overview_and_paradigm=scrub_positivist_metrics_for_interpretivism(
+                clean_methodology.overview_and_paradigm
+            ),
+            sampling_and_data_collection=scrub_positivist_metrics_for_interpretivism(
+                clean_methodology.sampling_and_data_collection
+            ),
+            instruments_variables_or_architecture=scrub_positivist_metrics_for_interpretivism(
+                clean_methodology.instruments_variables_or_architecture
+            ),
+            analytical_techniques=scrub_positivist_metrics_for_interpretivism(
+                clean_methodology.analytical_techniques
+            ),
+            ethical_considerations=clean_methodology.ethical_considerations,
+            risk_mitigation=clean_methodology.risk_mitigation,
+        )
+        norm_matrix = [
+            row.model_copy(
+                update={
+                    "method_and_analysis": scrub_positivist_metrics_for_interpretivism(
+                        row.method_and_analysis
+                    )
+                }
+            )
+            for row in norm_matrix
+        ]
+
     conceptual_fw = _normalize_conceptual_framework(
         design.conceptual_framework,
         paradigm_pos.selected_paradigm,

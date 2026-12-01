@@ -15,7 +15,7 @@ from src.state import PaperRecord
 S2_SEARCH_URL = "https://api.semanticscholar.org/graph/v1/paper/search"
 S2_FIELDS = (
     "paperId,title,abstract,year,authors,citationCount,"
-    "externalIds,url,venue,citationStyles"
+    "externalIds,url,venue,citationStyles,openAccessPdf"
 )
 
 _STOPWORDS = {
@@ -172,6 +172,13 @@ def _parse_s2_paper(item: dict[str, Any]) -> Optional[PaperRecord]:
     url = (item.get("url") or "").strip() or (f"https://doi.org/{doi}" if doi else None)
     venue = (item.get("venue") or "").strip() or None
 
+    oa_info = item.get("openAccessPdf")
+    oa_pdf_url: Optional[str] = None
+    if isinstance(oa_info, dict):
+        raw_oa = str(oa_info.get("url") or "").strip()
+        if raw_oa.startswith(("http://", "https://")):
+            oa_pdf_url = raw_oa
+
     bibtex_key = generate_bibtex_key(authors=authors, year=year, title=title)
 
     citation_styles = item.get("citationStyles") or {}
@@ -206,6 +213,7 @@ def _parse_s2_paper(item: dict[str, Any]) -> Optional[PaperRecord]:
         venue=venue,
         bibtex_key=bibtex_key,
         bibtex=bibtex,
+        oa_pdf_url=oa_pdf_url,
     )
 
 

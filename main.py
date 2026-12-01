@@ -132,6 +132,11 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
         help="Optional folder of seed PDFs (journal articles, policy blueprints, statistical reports).",
     )
     parser.add_argument(
+        "--fulltext-dir",
+        default=None,
+        help="Optional folder of full-text PDFs to enrich shortlisted literature papers before synthesis.",
+    )
+    parser.add_argument(
         "--paradigm",
         choices=["positivism", "interpretivism", "pragmatism"],
         default=None,
@@ -218,6 +223,52 @@ def _prompt_idea_selection(payload: dict[str, Any]) -> Any:
             print(f"Please choose a valid index between 1 and {max_idx}.")
             continue
         return choice
+
+
+def _prompt_fulltext_upload(
+    payload: dict[str, Any],
+    cli_fulltext_dir: Optional[str] = None,
+) -> dict[str, Any]:
+    shortlisted = payload.get("shortlisted_papers") or []
+    print("\n" + "=" * 78)
+    print("HITL CHECKPOINT 1B: OPTIONAL FULL-TEXT PDF ENRICHMENT")
+    print("=" * 78)
+    print(f"Shortlisted Top Papers ({len(shortlisted)}):")
+    for idx, p in enumerate(shortlisted, start=1):
+        status = p.get("fulltext_status") or "abstract_only"
+        badge = "[OA Ready]" if status == "oa_fetched" else "[Abstract Only]"
+        doi = p.get("doi")
+        link = f"https://doi.org/{doi}" if doi else (p.get("url") or "N/A")
+        print(
+            f"  {idx:2d}. {badge:<15} [{p.get('bibtex_key')}] "
+            f"{p.get('title', '')[:68]} ({p.get('year') or 'n.d.'})"
+        )
+        print(f"      Link: {link}")
+    print("-" * 78)
+
+    if cli_fulltext_dir and cli_fulltext_dir.strip():
+        ft_path = Path(cli_fulltext_dir.strip())
+        if ft_path.is_dir():
+            pdfs = [str(f) for f in sorted(ft_path.glob("*.pdf"))]
+            print(f"[CLI --fulltext-dir] Loaded {len(pdfs)} PDF(s) from {ft_path}")
+            return {"uploaded_pdf_paths": pdfs, "skip": len(pdfs) == 0}
+        if ft_path.is_file() and ft_path.suffix.lower() == ".pdf":
+            print(f"[CLI --fulltext-dir] Loaded PDF {ft_path}")
+            return {"uploaded_pdf_paths": [str(ft_path)], "skip": False}
+
+    raw = input(
+        "\nEnter a folder/PDF path containing full-text PDFs, or press [Enter] / [S]kip to synthesize now > "
+    ).strip()
+    if not raw or raw.lower() in {"s", "skip", "n", "no"}:
+        return {"uploaded_pdf_paths": [], "skip": True}
+
+    cand = Path(raw)
+    if cand.is_dir():
+        pdfs = [str(f) for f in sorted(cand.glob("*.pdf"))]
+        return {"uploaded_pdf_paths": pdfs, "skip": len(pdfs) == 0}
+    if cand.is_file() and cand.suffix.lower() == ".pdf":
+        return {"uploaded_pdf_paths": [str(cand)], "skip": False}
+    return {"uploaded_pdf_paths": [], "skip": True}
 
 
 def _prompt_gap_approval(payload: dict[str, Any]) -> dict[str, Any]:
@@ -625,6 +676,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             }
             graph.invoke(initial_state, config=config)
 
+        consumed_cli_fulltext = False
         # Drive HITL interrupt -> Command(resume=...) loop until END
         while True:
             snapshot = graph.get_state(config)
@@ -639,8 +691,20 @@ def main(argv: Optional[list[str]] = None) -> int:
             checkpoint_name = payload.get("checkpoint")
             if checkpoint_name == "hitl_select_idea":
                 resume_payload = _prompt_idea_selection(payload)
-                print("\nRunning Agent 2 (Literature & Gap Reviewer)...")
+                print("\nRunning Agent 2A (Multi-Source Literature Search & Ranking)...")
                 graph.invoke(Command(resume=resume_payload), config=config)
+            elif checkpoint_name == "hitl_upload_fulltexts":
+                ft_dir_arg = args.fulltext_dir if not consumed_cli_fulltext else None
+                consumed_cli_fulltext = True
+                ft_decision = _prompt_fulltext_upload(payload, cli_fulltext_dir=ft_dir_arg)
+                if ft_decision.get("skip"):
+                    print("\nSynthesizing Literature Review & Research Gaps (Agent 2B)...")
+                else:
+                    print(
+                        f"\nExtracting Full-Text Evidence Cards ({len(ft_decision.get('uploaded_pdf_paths') or [])} PDFs) "
+                        "& Synthesizing Literature Review..."
+                    )
+                graph.invoke(Command(resume=ft_decision), config=config)
             elif checkpoint_name == "hitl_approve_gap":
                 decision = _prompt_gap_approval(payload)
                 if decision.get("approved"):

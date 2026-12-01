@@ -23,7 +23,7 @@ from src.agents.research_architect import (
     parse_bib_keys_from_file,
     validate_and_normalize_research_design,
 )
-from src.graph import open_phase1_graph
+from src.graph import Command, open_phase1_graph
 from src.state import (
     BudgetLineItem,
     ConceptualFramework,
@@ -110,9 +110,15 @@ def test_mode_a_guided_vs_mode_b_fast_track_routing(tmp_path: Path) -> None:
             },
             config=cfg_b,
         )
+        snap_b_ft = graph_b.get_state(cfg_b)
+        assert snap_b_ft.next == ("hitl_upload_fulltexts",), (
+            f"Expected fast_track to bypass hitl_select_idea and pause at hitl_upload_fulltexts, got {snap_b_ft.next}"
+        )
+        assert search_calls_fast["count"] == 1
+        graph_b.invoke(Command(resume={"skip": True}), config=cfg_b)
         snap_b = graph_b.get_state(cfg_b)
         assert snap_b.next == ("hitl_approve_gap",), (
-            f"Expected fast_track to bypass hitl_select_idea and pause at hitl_approve_gap, got {snap_b.next}"
+            f"Expected hitl_upload_fulltexts skip to advance to hitl_approve_gap, got {snap_b.next}"
         )
         assert search_calls_fast["count"] == 1
         selected_file = workspace_dir / "proj_mode_b" / "selected_idea.json"

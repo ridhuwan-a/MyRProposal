@@ -41,6 +41,8 @@ DEFAULT_GRAPH_OPENER: Optional[Callable[..., Any]] = None
 # Maps every non-HITL LangGraph node to (wizard_step, use_phase4, human_readable_phase_label)
 AGENT_NODE_RETRY_METADATA: dict[str, tuple[int, bool, str]] = {
     "grant_analyst": (1, False, "Phase 1 — Agent 1: Grant Analyst"),
+    "lit_search_and_rank": (1, False, "Phase 1 — Agent 2A: Literature Search & Ranking"),
+    "lit_synthesize_and_gap": (1, False, "Phase 1 — Agent 2B: Full-Text & Gap Synthesis"),
     "lit_reviewer": (1, False, "Phase 1 — Agent 2: Literature & Gap Search"),
     "refine_gap": (1, False, "Phase 1 — Agent 2: Research Gap Refinement"),
     "research_architect": (2, False, "Phase 2 — Agent 3: Research Architect & Figures"),
@@ -165,6 +167,29 @@ def save_uploaded_seed_pdfs(
     return seed_dir if saved_any else None
 
 
+def save_uploaded_fulltext_pdfs(
+    project_id: str,
+    uploaded_files: list[Any],
+    *,
+    workspace_dir: Optional[str | Path] = None,
+) -> list[str]:
+    """Persist researcher-uploaded full-text PDFs inside `<workspace_dir>/<project_id>/fulltext_uploads/`."""
+    if not uploaded_files:
+        return []
+    proj_dir = get_project_workspace(project_id, workspace_dir=workspace_dir)
+    upload_dir = proj_dir / "fulltext_uploads"
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    saved_paths: list[str] = []
+    for idx, uf in enumerate(uploaded_files, start=1):
+        safe_name = re.sub(r"[^A-Za-z0-9_.-]+", "_", getattr(uf, "name", None) or f"paper_{idx}.pdf")
+        if not safe_name.lower().endswith(".pdf"):
+            safe_name += ".pdf"
+        dest = upload_dir / safe_name
+        dest.write_bytes(uf.getvalue())
+        saved_paths.append(str(dest))
+    return saved_paths
+
+
 def extract_uploaded_results_notes(
     project_id: str,
     uploaded_file: Any,
@@ -284,6 +309,8 @@ def inspect_project(
         badge = f"⚠️ Error — Retry Phase {step}"
     elif active_ckpt == "hitl_select_idea":
         step, badge = 1, "HITL 1: Select Idea"
+    elif active_ckpt == "hitl_upload_fulltexts":
+        step, badge = 1, "HITL 1b: Full-Text PDFs"
     elif active_ckpt == "hitl_approve_gap":
         step, badge = 1, "HITL 2: Approve Gaps"
     elif active_ckpt == "hitl_approve_design":

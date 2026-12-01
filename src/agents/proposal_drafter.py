@@ -10,31 +10,44 @@ from typing import Any, Optional
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from src.agents.grant_analyst import resolve_scholarly_context
-from src.agents.lit_reviewer import extract_cite_keys, sanitize_verified_citations
+from src.agents.lit_reviewer import (
+    build_annotated_reference_catalog,
+    extract_cite_keys,
+    format_bibtex_database,
+    sanitize_verified_citations,
+)
 from src.agents.research_architect import (
+    deduplicate_budget_item_fields,
     parse_bib_keys_from_file,
     parse_budget_ceiling_value,
+    scrub_positivist_metrics_for_interpretivism,
 )
 from src.config import get_llm, get_project_workspace
 from src.state import (
     GrantRubric,
     GraphState,
+    PaperRecord,
     ProjectIdea,
     ProposalDraftOutput,
     ResearchDesign,
 )
+from src.tools.literature_search import deduplicate_papers, search_literature
 from src.tools.reference_ingestor import format_seed_references_for_prompt
 
 PROPOSAL_DRAFTER_SYSTEM_PROMPT = """You are Agent 4 (Proposal Drafter), a distinguished Principal Investigator writing a peer-review-ready academic grant proposal.
 Synthesize the Grant Rubric, Selected Idea, Optional Seed References, Literature Review, Research Gap Analysis, and Approved Research Design into rigorous academic prose:
 
 1. Align depth, framing, and emphasis directly with `GrantRubric` evaluation weights, mandatory sections, `grant_constraints` (`budget_ceiling`, `duration_months`, `team_and_kpis`), and expected KPIs.
-2. Maintain seamless consistency across Problem Urgency (anchoring in baseline policy/statistical figures from `SEED_REFERENCES` where relevant), Theoretical & Conceptual Framework, Paradigm Positioning, 1-to-1 RQs & ROs, Methodology, Schedule/Milestones, Expected Outcomes, and Itemized Budget Justification.
-3. STRICT ACADEMIC PROSE GUARDRAIL (NO AI SLOP):
+2. Maintain seamless consistency across Problem Urgency (anchoring in baseline policy/statistical figures from `SEED_REFERENCES` where relevant), Theoretical & Conceptual Framework, Paradigm Positioning, 1-to-1 RQs & ROs, Methodology, Schedule/Milestones, Expected Outcomes, and Itemized Budget Justification (preserving official vote codes such as `Vot 11000`, `Vot 21000`, `Vot 27000`, `Vot 29000` without repeating identical text).
+3. PARADIGM-CONSISTENT QUALITATIVE RIGOR:
+   - When `selected_paradigm == "interpretivism"` (especially with Reflexive Thematic Analysis / Braun & Clarke), **NEVER** use positivist inter-coder reliability metrics such as Cohen's kappa (`kappa >= 0.80`), Krippendorff's alpha, or inter-rater agreement percentages. Enforce true interpretivist trustworthiness instead: reflexive journaling, peer debriefing, thick description, member checking, and dependability/confirmability audit trails.
+4. STRICT ACADEMIC PROSE GUARDRAIL (NO AI SLOP):
    - NEVER use generic AI clichés: `"delve"`, `"groundbreaking"`, `"paradigm-shifting"`, `"holistic"`, `"tapestry"`, `"testament to"`, or `"shed light on"`.
-   - Write crisp, precise, evidence-dense disciplinary prose with concrete sample sizes, model specifications, and measurable targets.
-4. STRICT CITATION GUARDRAIL (ZERO HALLUCINATION POLICY):
-   - Cite ONLY `\\cite{key}` entries present in `ALLOWED_BIBTEX_KEYS` (`references.bib`). Seed references are OPTIONAL — cite only those genuinely relevant."""
+   - Write crisp, precise, evidence-dense disciplinary prose with concrete sample sizes, analytical specifications, and measurable targets.
+5. STRICT CITATION RELEVANCE & ZERO HALLUCINATION POLICY:
+   - Cite ONLY `\\cite{key}` entries present in `ALLOWED_BIBTEX_KEYS` (`references.bib`).
+   - Consult `ANNOTATED_VERIFIED_REFERENCES` (which shows each paper's `bibtex_key`, `title`, `year`, and 1-sentence abstract summary) BEFORE citing.
+   - NEVER misattribute an unrelated or broad international paper to specific local/national statistics (e.g., NEVER cite an OECD globalization paper for local Malaysian graduate statistics). Prioritize the strongest domain-matched papers in `references.bib`."""
 
 
 _AI_CLICHE_REPLACEMENTS: list[tuple[re.Pattern[str], str]] = [
@@ -74,22 +87,44 @@ def scrub_ai_cliches(markdown_text: str) -> str:
     return "".join(parts)
 
 
+def strip_raw_verified_references_dump(markdown_text: str) -> str:
+    """Remove any raw `## 9. Verified References Cited (references.bib)` debug dump from proposal Markdown."""
+    if not markdown_text:
+        return ""
+    return re.sub(
+        r"\n*##\s*\d*\.?\s*Verified References Cited[^\n]*[\s\S]*$",
+        "",
+        markdown_text,
+        flags=re.IGNORECASE,
+    ).rstrip() + "\n"
+
+
 def verify_and_sanitize_proposal_citations(
     markdown_text: str,
     valid_bib_keys: set[str],
+    *,
+    paradigm: Optional[str] = None,
 ) -> str:
-    """Post-generation Python guardrail scrubbing AI clichés & ensuring every `\\cite{...}` key exists in `references.bib`."""
-    prose_cleaned = scrub_ai_cliches(markdown_text)
+    """Post-generation Python guardrail scrubbing AI clichés, paradigm leaks, & unverified `\\cite{...}` keys."""
+    without_debug_refs = strip_raw_verified_references_dump(markdown_text)
+    prose_cleaned = scrub_ai_cliches(without_debug_refs)
     parts = re.split(r"(```mermaid[\s\S]*?```)", prose_cleaned)
     cleaned_parts: list[str] = []
+    is_interpretivist = (paradigm or "").strip().lower() == "interpretivism"
     for part in parts:
         if part.startswith("```mermaid"):
             cleaned_parts.append(part)
         else:
-            sanitized_lines = [
-                sanitize_verified_citations(line, valid_bib_keys) if line.strip() else ""
-                for line in part.splitlines()
-            ]
+            sanitized_lines: list[str] = []
+            for line in part.splitlines():
+                if not line.strip():
+                    sanitized_lines.append("")
+                    continue
+                clean_ln = sanitize_verified_citations(line, valid_bib_keys)
+                if is_interpretivist:
+                    clean_ln = scrub_positivist_metrics_for_interpretivism(clean_ln)
+                clean_ln = re.sub(r"\s+([.,;:!?])", r"\1", clean_ln)
+                sanitized_lines.append(clean_ln)
             cleaned_parts.append("\n".join(sanitized_lines))
 
     assembled = "\n".join(cleaned_parts)
@@ -306,44 +341,140 @@ def assemble_proposal_markdown(
             ]
         )
         for b in design.budget_table:
+            cat_str, just_str = deduplicate_budget_item_fields(b.category, b.justification)
             lines.append(
-                f"| {b.category.replace('|', '\\|')} | {b.amount:,.2f} | "
-                f"{b.justification.replace('|', '\\|')} |"
+                f"| {cat_str.replace('|', '\\|')} | {b.amount:,.2f} | "
+                f"{just_str.replace('|', '\\|')} |"
             )
         lines.append(
             f"| **Total Requested Budget** | **{total_amt:,.2f}** | Compliant with grant ceiling |"
         )
 
     raw_md = "\n".join(lines)
-    sanitized_md = verify_and_sanitize_proposal_citations(raw_md, valid_bib_keys)
-
-    cited_keys = list(dict.fromkeys(extract_cite_keys(sanitized_md)))
-    bib_map = _extract_bib_entries_map(bib_text)
-    if cited_keys:
-        ref_section: list[str] = [
-            sanitized_md.rstrip(),
-            "",
-            "## 9. Verified References Cited (`references.bib`)",
-            "",
-        ]
-        for key in cited_keys:
-            if key in bib_map:
-                first_title_match = re.search(
-                    r"title\s*=\s*\{+([^}\n]+)\}+", bib_map[key], flags=re.IGNORECASE
-                )
-                year_match = re.search(
-                    r"year\s*=\s*\{?([0-9]{4}|n\.d\.)\}?",
-                    bib_map[key],
-                    flags=re.IGNORECASE,
-                )
-                title_preview = (
-                    first_title_match.group(1).strip() if first_title_match else key
-                )
-                year_preview = year_match.group(1) if year_match else "n.d."
-                ref_section.append(f"- `[{key}]` ({year_preview}) — {title_preview}")
-        return "\n".join(ref_section).strip() + "\n"
-
+    selected_paradigm = pos.selected_paradigm if pos else None
+    sanitized_md = verify_and_sanitize_proposal_citations(
+        raw_md, valid_bib_keys, paradigm=selected_paradigm
+    )
     return sanitized_md
+
+
+_FOUNDATIONAL_METHOD_SIGNATURES: list[tuple[tuple[str, ...], str, str]] = [
+    (("braun", "clarke", "reflexive thematic"), "braun", "Braun Clarke reflexive thematic analysis qualitative"),
+    (("lave", "wenger", "situated learning", "communities of practice"), "lave", "Lave Wenger situated learning communities of practice"),
+    (("lincoln", "guba"), "lincoln", "Lincoln Guba naturalistic inquiry trustworthiness"),
+    (("gioia",), "gioia", "Gioia Corley Hamilton inductive qualitative rigor"),
+    (("charmaz", "constructivist grounded"), "charmaz", "Charmaz constructing grounded theory"),
+    (("creswell",), "creswell", "Creswell mixed methods qualitative research design"),
+    (("yin", "case study research"), "yin", "Yin case study research design methods"),
+]
+
+
+def ensure_foundational_citations(
+    *,
+    design: ResearchDesign,
+    theoretical_lens: Optional[str],
+    project_dir: Path,
+    bib_file: Path,
+    bib_text: str,
+    valid_bib_keys: set[str],
+    search_fn: Optional[Any] = None,
+) -> tuple[str, set[str]]:
+    """Run 1 targeted literature query for any named theoretical lens or foundational method author missing from `references.bib`."""
+    bib_low = (bib_text or "").lower()
+    query_terms: list[str] = []
+
+    raw_theory = (
+        theoretical_lens
+        or (design.conceptual_framework.theory_name if design.conceptual_framework else "")
+        or ""
+    ).strip()
+    if raw_theory and raw_theory.lower() != "institutional & signaling theory":
+        # Check if core theory tokens or named scholar surnames already appear in references.bib
+        theory_tokens = [
+            tok.lower()
+            for tok in re.findall(r"[A-Za-z]{4,}", raw_theory)
+            if tok.lower() not in {"theory", "framework", "model", "perspective", "approach", "lens", "with"}
+        ]
+        if theory_tokens and not any(tok in bib_low for tok in theory_tokens[:2]):
+            query_terms.append(raw_theory)
+
+    combined_method_text = " ".join(
+        [
+            raw_theory,
+            design.methodology.overview_and_paradigm,
+            design.methodology.analytical_techniques,
+            design.paradigm_positioning.strand_design_or_rigor_protocol
+            if design.paradigm_positioning
+            else "",
+        ]
+    ).lower()
+
+    for triggers, check_token, canonical_phrase in _FOUNDATIONAL_METHOD_SIGNATURES:
+        if any(t in combined_method_text for t in triggers) and check_token not in bib_low:
+            if canonical_phrase not in query_terms:
+                query_terms.append(canonical_phrase)
+            break
+
+    if not query_terms:
+        return bib_text, valid_bib_keys
+
+    targeted_query = " ".join(query_terms[:2])[:140].strip()
+    active_search = search_fn or search_literature
+    try:
+        found_papers: list[PaperRecord] = list(active_search(targeted_query, limit=3) or [])
+    except Exception:
+        return bib_text, valid_bib_keys
+
+    if not found_papers:
+        return bib_text, valid_bib_keys
+
+    # Load existing papers from papers_raw.json if available to deduplicate & persist cleanly
+    papers_raw_path = project_dir / "papers_raw.json"
+    existing_records: list[PaperRecord] = []
+    source_stats_meta: Optional[dict[str, Any]] = None
+    if papers_raw_path.exists():
+        try:
+            loaded = json.loads(papers_raw_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                source_stats_meta = loaded.get("source_stats")
+                existing_records = [PaperRecord.model_validate(p) for p in (loaded.get("papers") or [])]
+            elif isinstance(loaded, list):
+                existing_records = [PaperRecord.model_validate(p) for p in loaded]
+        except Exception:
+            existing_records = []
+
+    new_entries_bib: list[str] = []
+    merged_records = deduplicate_papers(existing_records + found_papers)
+    existing_keys = set(valid_bib_keys)
+    for p in merged_records:
+        if p.bibtex_key and p.bibtex_key not in existing_keys and p.bibtex.strip():
+            existing_keys.add(p.bibtex_key)
+            new_entries_bib.append(p.bibtex.strip())
+
+    if not new_entries_bib:
+        return bib_text, valid_bib_keys
+
+    updated_bib_text = (
+        (bib_text.rstrip() + "\n\n" if bib_text.strip() else "")
+        + "\n\n".join(new_entries_bib)
+        + "\n"
+    )
+    bib_file.write_text(updated_bib_text, encoding="utf-8")
+
+    # Persist enriched papers_raw.json so annotated reference catalog includes their abstracts
+    try:
+        if source_stats_meta is not None:
+            payload: Any = {
+                "source_stats": source_stats_meta,
+                "papers": [p.model_dump() for p in merged_records],
+            }
+        else:
+            payload = [p.model_dump() for p in merged_records]
+        papers_raw_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    except Exception:
+        pass
+
+    return updated_bib_text, existing_keys
 
 
 def _resolve_drafter_inputs(
@@ -442,6 +573,7 @@ def _build_drafter_prompt(
     design: ResearchDesign,
     bib_text: str,
     valid_bib_keys: set[str],
+    annotated_bib_catalog: str,
     seed_refs: list[dict[str, Any]],
     grant_constraints: Optional[dict[str, Any]],
 ) -> str:
@@ -463,6 +595,8 @@ def _build_drafter_prompt(
         f"{seed_block}\n"
         f"=== ALLOWED_BIBTEX_KEYS (cite ONLY from this exact list via \\cite{{key}}) ===\n"
         f"{allowed_keys_str}\n\n"
+        f"=== ANNOTATED_VERIFIED_REFERENCES (bibtex_key, title, year, & 1-sentence abstract summary — match citations strictly to domain & claim) ===\n"
+        f"{annotated_bib_catalog}\n\n"
         f"=== VERIFIED BIBTEX ENTRIES (references.bib) ===\n{bib_text}\n\n"
         f"=== LITERATURE REVIEW (lit_review.md) ===\n{lit_review_md}\n\n"
         f"=== RESEARCH GAP ANALYSIS (research_gap.md) ===\n{research_gap_md}"
@@ -473,6 +607,7 @@ def proposal_drafter_node(
     state: GraphState,
     *,
     llm: Optional[Any] = None,
+    foundational_search_fn: Optional[Any] = None,
 ) -> dict[str, Any]:
     """LangGraph node for Agent 4 (Proposal Drafter) -> saves `proposal_v1.md`."""
     project_id = state.get("project_id") or state.get("thread_id") or "default_project"
@@ -495,6 +630,34 @@ def proposal_drafter_node(
         ctx["grant_constraints"], rubric.budget_ceiling
     )
 
+    bib_file = (
+        Path(state["references_bib_path"])
+        if state.get("references_bib_path")
+        else (project_dir / "references.bib")
+    )
+    # Run 1 targeted literature query for any named theoretical_lens or foundational method author
+    # (runs automatically on live LLM models or when an explicit foundational_search_fn is provided)
+    is_real_llm = (
+        foundational_search_fn is not None
+        or llm is None
+        or hasattr(llm, "_llm_type")
+        or hasattr(getattr(llm, "_inner", None), "_llm_type")
+    )
+    if is_real_llm:
+        bib_text, valid_bib_keys = ensure_foundational_citations(
+            design=design,
+            theoretical_lens=ctx["theoretical_lens"],
+            project_dir=project_dir,
+            bib_file=bib_file,
+            bib_text=bib_text,
+            valid_bib_keys=valid_bib_keys,
+            search_fn=foundational_search_fn,
+        )
+
+    annotated_bib_catalog = build_annotated_reference_catalog(
+        project_dir, state, valid_bib_keys
+    )
+
     model = llm or get_llm()
     structured_llm = model.with_structured_output(ProposalDraftOutput)
 
@@ -510,6 +673,7 @@ def proposal_drafter_node(
                     design=design,
                     bib_text=bib_text,
                     valid_bib_keys=valid_bib_keys,
+                    annotated_bib_catalog=annotated_bib_catalog,
                     seed_refs=seed_refs,
                     grant_constraints=ctx["grant_constraints"],
                 )
@@ -536,5 +700,6 @@ def proposal_drafter_node(
         "project_id": project_id,
         "proposal_v1_md": proposal_md,
         "proposal_v1_path": str(proposal_path),
+        "references_bib_path": str(bib_file) if bib_file.exists() else state.get("references_bib_path"),
         "current_stage": "phase_2_complete",
     }

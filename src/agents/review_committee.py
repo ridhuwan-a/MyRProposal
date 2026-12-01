@@ -9,8 +9,12 @@ from typing import Any, Optional
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
+from src.agents.lit_reviewer import build_annotated_reference_catalog
 from src.agents.proposal_drafter import verify_and_sanitize_proposal_citations
-from src.agents.research_architect import parse_bib_keys_from_file
+from src.agents.research_architect import (
+    parse_bib_keys_from_file,
+    scrub_positivist_metrics_for_interpretivism,
+)
 from src.config import get_llm, get_project_workspace
 from src.state import (
     CriterionScore,
@@ -25,13 +29,13 @@ from src.state import (
 REVIEW_COMMITTEE_SYSTEM_PROMPT = """You are Agent 5 (3-Member Academic Grant Review Committee) evaluating a research grant proposal in Round {round_num} of 3.
 Simulate three rigorous, independent panel members auditing `CURRENT_PROPOSAL_MD` across four mandatory scholarly quality pillars:
 
-1. **Domain Specialist (Audits Pillars A & B):**
-   - **(a) Policy & Statistical Problem Urgency:** Are problem urgency and national/disciplinary relevance anchored in concrete baseline statistics or policy mandates rather than vague generalities?
+1. **Domain Specialist (Audits Pillars A, B & Citation Relevance):**
+   - **(a) Policy & Statistical Problem Urgency & Citation Fit:** Are problem urgency and national/disciplinary relevance anchored in accurate baseline statistics or policy mandates? Cross-check inline `\\cite{{key}}` citations against `ANNOTATED_VERIFIED_REFERENCES` (`bibtex_key`, `title`, `year`, 1-sentence abstract summary): flag ANY misattributed citation (e.g., citing a broad OECD/globalization paper for local national statistics) and require citing the strongest domain-matched papers in `references.bib`.
    - **(b) Theoretical & Conceptual Framework Depth:** Are the theoretical lens, construct/dimension roles (`IV`/`Mediator`/`Moderator`/`DV` or interpretive dimensions), and hypotheses/propositions rigorous and well-justified?
 2. **Methodologist (Audits Pillar C):**
-   - **(c) Paradigm–Methodology–Data Coherence:** Does the design maintain strict philosophical coherence (`positivism`: identification, power & endogeneity; `interpretivism`: purposive sampling, saturation & Lincoln-Guba trustworthiness; `pragmatism`: named `QUAN`/`QUAL` strand design & joint-display meta-inference) and respect `KNOWN_DATASETS_OR_SAMPLE` without inventing inaccessible datasets?
+   - **(c) Paradigm–Methodology–Data Coherence:** Does the design maintain strict philosophical coherence (`positivism`: identification, power & endogeneity; `interpretivism`: purposive sampling, thematic saturation & true interpretivist trustworthiness via reflexive journaling, peer debriefing, thick description, member checking, and audit trails — **STRICTLY FORBIDDING** positivist inter-coder reliability metrics like Cohen's kappa `kappa >= 0.80` when Reflexive Thematic Analysis / Braun & Clarke is used; `pragmatism`: named `QUAN`/`QUAL` strand design & joint-display meta-inference) and respect `KNOWN_DATASETS_OR_SAMPLE` without inventing inaccessible datasets?
 3. **Grant Officer (Audits Pillar D & Prose Quality):**
-   - **(d) Budget, Timeline & KPI Realism:** Does the itemized budget strictly respect `budget_ceiling`, `duration_months`, and `team_and_kpis`? Flag any remaining AI-slop clichés (`delve`, `groundbreaking`, `paradigm-shifting`, `holistic`, `tapestry`, `testament to`, `shed light on`).
+   - **(d) Budget, Timeline & KPI Realism:** Does the itemized budget preserve official vote codes (e.g., `Vot 11000`, `Vot 21000`, `Vot 27000`, `Vot 29000`) without repeating identical text, and strictly respect `budget_ceiling`, `duration_months`, and `team_and_kpis`? Flag any remaining AI-slop clichés (`delve`, `groundbreaking`, `paradigm-shifting`, `holistic`, `tapestry`, `testament to`, `shed light on`).
 
 Scoring & Verdict Rules:
 - Score every criterion from the `GRANT_RUBRIC` on a `0` to `100` scale with concrete justification.
@@ -40,15 +44,15 @@ Scoring & Verdict Rules:
 
 REVISE_PROPOSAL_SYSTEM_PROMPT = """You are the Principal Investigator Reviser in Agent 5 (Round {round_num} of 3).
 Revise `CURRENT_PROPOSAL_MD` to thoroughly resolve EVERY item in `REQUIRED_FIXES` and the 3 reviewer critiques:
-1. Strengthen policy/statistical problem urgency, theoretical construct precision, paradigm-methodology coherence (endogeneity/power or saturation/trustworthiness or mixed-methods meta-inference), and itemized budget/KPI realism.
+1. Strengthen policy/statistical problem urgency, theoretical construct precision, paradigm-methodology coherence (for `interpretivism` / Reflexive Thematic Analysis: NEVER use Cohen's kappa or positivist inter-coder reliability; use reflexive journaling, peer debriefing, thick description, member checking, and audit trails), and itemized budget/KPI realism (preserving `Vot` codes cleanly without duplicate text).
 2. STRICT ACADEMIC PROSE GUARDRAIL: NEVER use AI clichés (`delve`, `groundbreaking`, `paradigm-shifting`, `holistic`, `tapestry`, `testament to`, `shed light on`).
-3. Preserve full proposal structure (`# Title`, numbered `## ` sections, tables, PNG figure links, and fenced ```mermaid diagrams).
-4. STRICT CITATION GUARDRAIL: Cite ONLY `\\cite{{key}}` entries listed in `ALLOWED_BIBTEX_KEYS` (`references.bib`).
+3. Preserve full proposal structure (`# Title`, numbered `## 1` through `## 8` sections, subheadings `### 2.1`, `### 5.1`, `### 6.1`, `### 6.2`, `### 8.1`, tables, PNG figure links in their exact subheadings, and fenced ```mermaid diagrams). Do NOT add a raw `## 9. Verified References Cited` debug section.
+4. STRICT CITATION RELEVANCE & GUARDRAIL: Cite ONLY `\\cite{{key}}` entries listed in `ALLOWED_BIBTEX_KEYS` (`references.bib`), matching each citation strictly to its title, year, and 1-sentence abstract summary in `ANNOTATED_VERIFIED_REFERENCES`. NEVER misattribute unrelated papers to local statistics.
 5. Provide a concise `revision_changelog` explaining how each required fix was addressed."""
 
 
-POLISH_PROPOSAL_SYSTEM_PROMPT = """You are the Principal Investigator applying final Human-in-the-Loop polish instructions to `proposal_final.md` before LaTeX export.
-Apply the researcher's `FINAL_FEEDBACK` cleanly while keeping all sections, tables, Mermaid blocks, and strictly verified `\\cite{key}` citations from `ALLOWED_BIBTEX_KEYS` intact."""
+POLISH_PROPOSAL_SYSTEM_PROMPT = """You are the Principal Investigator applying final Human-in-the-Loop polish instructions to `proposal_final.md` before export.
+Apply the researcher's `FINAL_FEEDBACK` cleanly while keeping all sections (`## 1`–`## 8`), subheadings, tables, Mermaid blocks, paradigm-consistent rigor, and domain-accurate `\\cite{key}` citations from `ANNOTATED_VERIFIED_REFERENCES` intact. Do NOT append a `## 9. Verified References Cited` debug dump."""
 
 
 def parse_numeric_weight(raw_weight: Optional[str], default: float = 1.0) -> float:
@@ -292,6 +296,20 @@ def init_review_loop_node(state: GraphState) -> dict[str, Any]:
     }
 
 
+def _extract_selected_paradigm(research_design: Any) -> Optional[str]:
+    if isinstance(research_design, ResearchDesign):
+        return (
+            research_design.paradigm_positioning.selected_paradigm
+            if research_design.paradigm_positioning
+            else None
+        )
+    if isinstance(research_design, dict):
+        pos = research_design.get("paradigm_positioning") or {}
+        if isinstance(pos, dict):
+            return pos.get("selected_paradigm")
+    return None
+
+
 def review_committee_node(
     state: GraphState,
     *,
@@ -307,6 +325,7 @@ def review_committee_node(
         raise ValueError("Missing 'current_proposal_md' in review_committee_node.")
 
     rubric, research_design, _, _, valid_bib_keys = _resolve_phase3_context(state, project_dir)
+    annotated_refs = build_annotated_reference_catalog(project_dir, state, valid_bib_keys)
     prior_history = list(state.get("review_history") or [])
 
     rubric_weights_hint = "\n".join(
@@ -329,6 +348,8 @@ def review_committee_node(
         f"GRANT SUMMARY & KPIs:\n{rubric.summary}\n"
         f"Expected KPIs: {', '.join(rubric.expected_outputs_kpis)}\n\n"
         f"ALLOWED_BIBTEX_KEYS:\n{', '.join(sorted(valid_bib_keys))}\n\n"
+        f"ANNOTATED_VERIFIED_REFERENCES (bibtex_key, title, year, & 1-sentence abstract summary):\n"
+        f"{annotated_refs}\n\n"
         f"APPROVED RESEARCH DESIGN (JSON SUMMARY):\n"
         f"{json.dumps(research_design, indent=2, ensure_ascii=False)}\n\n"
         f"=== CURRENT_PROPOSAL_MD (Round {round_num} Submission) ===\n{current_md}"
@@ -391,15 +412,20 @@ def revise_proposal_node(
 
     latest_review = history[-1]
     current_md = (state.get("current_proposal_md") or "").strip()
-    rubric, _, flowchart_mmd, timeline_mmd, valid_bib_keys = _resolve_phase3_context(
+    rubric, research_design, flowchart_mmd, timeline_mmd, valid_bib_keys = _resolve_phase3_context(
         state, project_dir
     )
+    selected_paradigm = _extract_selected_paradigm(research_design)
+    annotated_refs = build_annotated_reference_catalog(project_dir, state, valid_bib_keys)
 
     user_prompt = (
         f"REVISION AFTER REVIEW ROUND {round_num} of 3\n"
         f"GRANT TITLE: {rubric.grant_title} | CEILING: {rubric.budget_ceiling or 'See rubric'}\n"
+        f"SELECTED_PARADIGM: {selected_paradigm or 'auto'}\n"
         f"ALLOWED_BIBTEX_KEYS (cite ONLY from this exact list via \\cite{{key}}):\n"
         f"{', '.join(sorted(valid_bib_keys))}\n\n"
+        f"ANNOTATED_VERIFIED_REFERENCES (match every citation strictly to its domain, geography, & claim):\n"
+        f"{annotated_refs}\n\n"
         f"DOMAIN SPECIALIST CRITIQUE:\n- "
         + "\n- ".join(latest_review.get("domain_specialist_critique") or [])
         + "\n\nMETHODOLOGIST CRITIQUE:\n- "
@@ -425,7 +451,9 @@ def revise_proposal_node(
     with_diagrams = _ensure_mermaid_blocks_preserved(
         revision.revised_proposal_md, flowchart_mmd, timeline_mmd
     )
-    sanitized_md = verify_and_sanitize_proposal_citations(with_diagrams, valid_bib_keys)
+    sanitized_md = verify_and_sanitize_proposal_citations(
+        with_diagrams, valid_bib_keys, paradigm=selected_paradigm
+    )
 
     # Record applied changelog into this round's review record & refresh round files + scorecard
     latest_review["revision_changelog"] = list(revision.revision_changelog)
@@ -498,13 +526,18 @@ def polish_final_proposal_node(
         or (project_dir / "proposal_final.md").read_text(encoding="utf-8")
     )
 
-    _, _, flowchart_mmd, timeline_mmd, valid_bib_keys = _resolve_phase3_context(
+    _, research_design, flowchart_mmd, timeline_mmd, valid_bib_keys = _resolve_phase3_context(
         state, project_dir
     )
+    selected_paradigm = _extract_selected_paradigm(research_design)
+    annotated_refs = build_annotated_reference_catalog(project_dir, state, valid_bib_keys)
 
     user_prompt = (
+        f"SELECTED_PARADIGM: {selected_paradigm or 'auto'}\n"
         f"ALLOWED_BIBTEX_KEYS (cite ONLY from this exact list via \\cite{{key}}):\n"
         f"{', '.join(sorted(valid_bib_keys))}\n\n"
+        f"ANNOTATED_VERIFIED_REFERENCES (bibtex_key, title, year, & 1-sentence abstract summary):\n"
+        f"{annotated_refs}\n\n"
         f"=== HUMAN RESEARCHER FINAL_FEEDBACK ===\n{feedback}\n\n"
         f"=== CURRENT PROPOSAL_FINAL.MD ===\n{current_final}"
     )
@@ -521,7 +554,9 @@ def polish_final_proposal_node(
     with_diagrams = _ensure_mermaid_blocks_preserved(
         polished.revised_proposal_md, flowchart_mmd, timeline_mmd
     )
-    sanitized_md = verify_and_sanitize_proposal_citations(with_diagrams, valid_bib_keys)
+    sanitized_md = verify_and_sanitize_proposal_citations(
+        with_diagrams, valid_bib_keys, paradigm=selected_paradigm
+    )
 
     final_path = project_dir / "proposal_final.md"
     final_path.write_text(sanitized_md, encoding="utf-8")

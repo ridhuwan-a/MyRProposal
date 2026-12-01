@@ -26,6 +26,7 @@ from src.ui.state_bridge import (  # noqa: E402
     retry_interrupted_phase,
     run_new_project_until_pause,
     save_direct_markdown_file,
+    save_uploaded_fulltext_pdfs,
 )
 
 ACADEMIC_CSS = """
@@ -768,6 +769,199 @@ def render_active_hitl_gate(
                     },
                 )
                 st.rerun()
+
+    elif ckpt == "hitl_upload_fulltexts":
+        shortlisted = list(
+            payload.get("shortlisted_papers")
+            or info.state_values.get("shortlisted_papers")
+            or []
+        )
+        if not shortlisted and (info.project_dir / "shortlisted_papers.json").exists():
+            try:
+                shortlisted = json.loads(
+                    (info.project_dir / "shortlisted_papers.json").read_text(encoding="utf-8")
+                )
+            except Exception:
+                shortlisted = []
+
+        oa_ready = sum(
+            1 for p in shortlisted if p.get("fulltext_status") in {"oa_fetched", "user_uploaded"}
+        )
+        st.markdown(
+            '<div class="hitl-banner">'
+            "<strong>📄 Optional Full-Text PDF Enrichment (Recommended for Deeper Research Gaps)</strong><br/>"
+            '<span style="color:#475569;font-size:0.9rem;">'
+            f"Agent 2 shortlisted the top <b>{len(shortlisted)}</b> most relevant papers "
+            f"(<b>{oa_ready}</b> Open-Access full text(s) already fetched automatically). "
+            "Optionally click any DOI link to download paywalled PDFs via your university library and upload them below "
+            "— or skip to synthesize immediately."
+            "</span></div>",
+            unsafe_allow_html=True,
+        )
+
+        if shortlisted:
+            table_rows: list[dict[str, Any]] = []
+            doi_md_lines: list[str] = []
+            for idx, p in enumerate(shortlisted, start=1):
+                ft_status = p.get("fulltext_status") or "abstract_only"
+                status_badge = (
+                    "✅ OA Full Text Ready"
+                    if ft_status == "oa_fetched"
+                    else (
+                        "✅ User PDF Ready"
+                        if ft_status == "user_uploaded"
+                        else "🔒 Abstract Only — Upload PDF if Available"
+                    )
+                )
+                doi_raw = str(p.get("doi") or "").strip()
+                doi_link = (
+                    f"https://doi.org/{doi_raw}"
+                    if doi_raw
+                    else str(p.get("url") or "").strip()
+                )
+                authors_list = p.get("authors") or []
+                auth_disp = ", ".join(authors_list[:2]) + (
+                    " et al." if len(authors_list) > 2 else ""
+                )
+                table_rows.append(
+                    {
+                        "#": idx,
+                        "Status": status_badge,
+                        "Year": p.get("year") or "n.d.",
+                        "Title": p.get("title") or "",
+                        "Authors": auth_disp or "—",
+                        "Venue": p.get("venue") or "—",
+                        "DOI / Source Link": doi_link or None,
+                    }
+                )
+                if doi_link:
+                    doi_md_lines.append(
+                        f"{idx}. **{p.get('title', '')}** ({p.get('year') or 'n.d.'}) — "
+                        f"{status_badge} — [{doi_link}]({doi_link})"
+                    )
+
+            st.dataframe(
+                table_rows,
+                width="stretch",
+                hide_index=True,
+                column_config={
+                    "DOI / Source Link": st.column_config.LinkColumn(
+                        "DOI / Institutional Link",
+                        display_text="Open DOI / Article ↗",
+                    )
+                },
+            )
+            if doi_md_lines:
+                with st.expander("🔗 Direct Clickable DOI Links (1-Click Institutional Library Access)", expanded=False):
+                    st.markdown("\n".join(doi_md_lines))
+
+        uploaded_ft_files = st.file_uploader(
+            "Upload Full-Text PDFs for Any Shortlisted (or Additional) Key Papers",
+            type=["pdf"],
+            accept_multiple_files=True,
+            help=(
+                "Uploaded PDFs are matched automatically by DOI or title (first 2 pages). "
+                "Any brand-new relevant paper is automatically parsed and added to `references.bib`."
+            ),
+            key=f"ft_uploader_{info.project_id}",
+        )
+
+        col_proc, col_skip = st.columns(2)
+        with col_proc:
+            if st.button(
+                "📚 Process Uploaded PDFs & Synthesize Literature Review",
+                type="primary",
+                width="stretch",
+                key=f"process_fulltext_{info.project_id}",
+            ):
+                if not uploaded_ft_files:
+                    st.warning(
+                        "Please upload at least one PDF first, or click **⏭️ Skip Full-Text Upload & Synthesize Now**."
+                    )
+                    return
+                ok, resolved_llm = _resolve_llm_or_show_error(llm_resolver)
+                if not ok:
+                    return
+                saved_pdf_paths = save_uploaded_fulltext_pdfs(
+                    info.project_id,
+                    list(uploaded_ft_files),
+                    workspace_dir=workspace_dir,
+                )
+                resume_payload_ft = {
+                    "uploaded_pdf_paths": saved_pdf_paths,
+                    "skip": False,
+                }
+                try:
+                    with st.status(
+                        f"Matching {len(saved_pdf_paths)} PDF(s), extracting full-text evidence cards, & synthesizing gaps...",
+                        expanded=True,
+                    ) as status:
+                        logs = resume_project_checkpoint(
+                            info.project_id,
+                            resume_payload_ft,
+                            llm=resolved_llm,
+                            workspace_dir=workspace_dir,
+                            db_path=db_path,
+                            graph_opener=graph_opener,
+                        )
+                        if logs.strip():
+                            st.code(logs, language="text")
+                        status.update(label="Full-text synthesis & research gaps ready!", state="complete")
+                    clear_phase_error(info.project_id)
+                    st.rerun()
+                except Exception as exc:
+                    record_phase_error(
+                        info.project_id,
+                        phase_label="Phase 1 — Agent 2B: Full-Text & Gap Synthesis",
+                        error_text=f"{type(exc).__name__}: {exc}",
+                        retry_action={
+                            "mode": "resume",
+                            "payload": resume_payload_ft,
+                            "use_phase4": False,
+                        },
+                    )
+                    st.rerun()
+
+        with col_skip:
+            if st.button(
+                "⏭️ Skip Full-Text Upload & Synthesize Now",
+                width="stretch",
+                key=f"skip_fulltext_{info.project_id}",
+            ):
+                ok, resolved_llm = _resolve_llm_or_show_error(llm_resolver)
+                if not ok:
+                    return
+                skip_payload = {"uploaded_pdf_paths": [], "skip": True}
+                try:
+                    with st.status(
+                        "Synthesizing Literature Review & Research Gaps from verified papers...",
+                        expanded=True,
+                    ) as status:
+                        logs = resume_project_checkpoint(
+                            info.project_id,
+                            skip_payload,
+                            llm=resolved_llm,
+                            workspace_dir=workspace_dir,
+                            db_path=db_path,
+                            graph_opener=graph_opener,
+                        )
+                        if logs.strip():
+                            st.code(logs, language="text")
+                        status.update(label="Literature & Gap Synthesis ready!", state="complete")
+                    clear_phase_error(info.project_id)
+                    st.rerun()
+                except Exception as exc:
+                    record_phase_error(
+                        info.project_id,
+                        phase_label="Phase 1 — Agent 2B: Full-Text & Gap Synthesis",
+                        error_text=f"{type(exc).__name__}: {exc}",
+                        retry_action={
+                            "mode": "resume",
+                            "payload": skip_payload,
+                            "use_phase4": False,
+                        },
+                    )
+                    st.rerun()
 
     elif ckpt == "hitl_approve_gap":
         bib_count = _count_bib_entries(info.project_dir / "references.bib")

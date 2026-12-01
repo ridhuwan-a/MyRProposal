@@ -20,7 +20,7 @@ OPENALEX_WORKS_URL = "https://api.openalex.org/works"
 OPENALEX_FILTER = "has_abstract:true,is_retracted:false"
 OPENALEX_SELECT = (
     "id,doi,title,publication_year,cited_by_count,"
-    "authorships,primary_location,abstract_inverted_index"
+    "authorships,primary_location,best_oa_location,abstract_inverted_index"
 )
 
 
@@ -88,7 +88,16 @@ def _parse_openalex_work(item: dict[str, Any]) -> Optional[PaperRecord]:
 
     doi = normalize_doi(item.get("doi"))
     primary_location = item.get("primary_location")
+    best_oa_location = item.get("best_oa_location")
     venue = _extract_venue(primary_location)
+
+    oa_pdf_url: Optional[str] = None
+    for loc in (best_oa_location, primary_location):
+        if isinstance(loc, dict):
+            cand_pdf = str(loc.get("pdf_url") or "").strip()
+            if cand_pdf.startswith(("http://", "https://")):
+                oa_pdf_url = cand_pdf
+                break
 
     if doi:
         url: Optional[str] = f"https://doi.org/{doi}"
@@ -119,6 +128,7 @@ def _parse_openalex_work(item: dict[str, Any]) -> Optional[PaperRecord]:
         venue=venue,
         bibtex_key=bibtex_key,
         bibtex=bibtex,
+        oa_pdf_url=oa_pdf_url,
     )
 
 

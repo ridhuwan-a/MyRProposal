@@ -448,8 +448,16 @@ def test_phase1_graph_pause_resume_citation_integrity_and_direct_approval(
         assert (proj_dir / "grant_rubric.json").exists()
         assert (proj_dir / "ideas.md").exists()
 
-        # 2. Resume HITL 1 choosing Idea #2 -> grant_analyst MUST NOT re-run; pauses at hitl_approve_gap
+        # 2. Resume HITL 1 choosing Idea #2 -> pauses at hitl_upload_fulltexts without re-running grant_analyst
         graph.invoke(Command(resume=2), config=config)
+        snap_ft = graph.get_state(config)
+        assert snap_ft.next == ("hitl_upload_fulltexts",)
+        assert mock_llm.counts["grant_analyst"] == 1, "grant_analyst must not re-run on resume!"
+        assert search_calls["count"] == 1
+        assert mock_llm.counts["lit_synthesis"] == 0
+
+        # 2b. Skip optional full-text upload -> runs lit_synthesize_and_gap WITHOUT re-running search APIs -> pauses at hitl_approve_gap
+        graph.invoke(Command(resume={"uploaded_pdf_paths": [], "skip": True}), config=config)
 
         snap2 = graph.get_state(config)
         assert snap2.next == ("hitl_approve_gap",)
@@ -534,11 +542,14 @@ def test_hitl_refinement_loop_and_sqlite_checkpoint_reopen(tmp_path: Path) -> No
         resumed_snap = graph2.get_state(config)
         assert resumed_snap.next == ("hitl_select_idea",)
 
-        # Resume Checkpoint 1 with modified choice string
+        # Resume Checkpoint 1 with modified choice string -> pauses at hitl_upload_fulltexts -> skip -> hitl_approve_gap
         graph2.invoke(
             Command(resume="1: focus specifically on ASEAN regulatory sandboxes"),
             config=config,
         )
+        assert graph2.get_state(config).next == ("hitl_upload_fulltexts",)
+        assert search_calls["count"] == 1
+        graph2.invoke(Command(resume={"skip": True}), config=config)
         assert graph2.get_state(config).next == ("hitl_approve_gap",)
         assert search_calls["count"] == 1
 
@@ -597,7 +608,7 @@ def test_cli_main_end_to_end_offline(
             search_fn=lambda qs, lim: _sample_verified_papers(),
         )
 
-    user_inputs = iter(["1", "A"])
+    user_inputs = iter(["1", "", "A"])
     monkeypatch.setattr(cli_main, "open_phase1_graph", patched_open_graph)
     monkeypatch.setattr("builtins.input", lambda prompt="": next(user_inputs))
 

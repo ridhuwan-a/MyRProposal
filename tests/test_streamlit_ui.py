@@ -204,7 +204,7 @@ def test_streamlit_guided_wizard_end_to_end_apptest(
     at.run()
     assert not at.exception
     assert at.selectbox(key="ui_llm_provider").value == "gemini"
-    assert at.selectbox(key="ui_model_choice_gemini").value == "gemini-3.8-flash"
+    assert at.selectbox(key="ui_model_choice_gemini").value == "gemini-2.5-flash"
     assert any(
         "Research Grant Proposal and Output Crafter" in md.value
         and "Developed by ARA" in md.value
@@ -224,8 +224,15 @@ def test_streamlit_guided_wizard_end_to_end_apptest(
     info_1 = inspect_project("ui_e2e_proj", graph_opener=_mock_opener)
     assert info_1.active_checkpoint == "hitl_select_idea"
 
-    # 2. Confirm Idea #1 at Gate 1 -> advances to HITL Checkpoint 2 (hitl_approve_gap)
+    # 2. Confirm Idea #1 at Gate 1 -> advances to HITL 1b (hitl_upload_fulltexts) -> Skip -> Gate 2 (hitl_approve_gap)
     at.button(key="confirm_idea_ui_e2e_proj").click()
+    at.run()
+    assert not at.exception
+    assert (
+        inspect_project("ui_e2e_proj", graph_opener=_mock_opener).active_checkpoint
+        == "hitl_upload_fulltexts"
+    )
+    at.button(key="skip_fulltext_ui_e2e_proj").click()
     at.run()
     assert not at.exception
     assert inspect_project("ui_e2e_proj", graph_opener=_mock_opener).active_checkpoint == "hitl_approve_gap"
@@ -299,33 +306,37 @@ def test_multi_provider_llm_factory_no_env_leak(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.delenv("DASHSCOPE_API_KEY", raising=False)
     monkeypatch.delenv("ZAI_API_KEY", raising=False)
 
-    assert DEFAULT_GEMINI_MODEL == "gemini-3.8-flash"
-    assert PROVIDER_MODEL_CATALOG["gemini"][0] == "gemini-3.8-flash"
-    assert len(PROVIDER_MODEL_CATALOG["gemini"]) >= 15
+    assert DEFAULT_GEMINI_MODEL == "gemini-2.5-flash"
+    assert PROVIDER_MODEL_CATALOG["gemini"][0] == "gemini-2.5-flash"
+    assert PROVIDER_MODEL_CATALOG["deepseek"][0] == "deepseek-chat"
+    assert PROVIDER_MODEL_CATALOG["qwen"][0] == "qwen-max"
+    assert PROVIDER_MODEL_CATALOG["openai"][0] == "gpt-4.1"
+    assert PROVIDER_MODEL_CATALOG["anthropic"][0] == "claude-sonnet-4-5"
+    assert "Custom Model ID..." in PROVIDER_MODEL_CATALOG["gemini"]
 
     gem_llm = create_llm(provider="gemini", api_key="AIza-fake-test")
-    assert "gemini-3.8-flash" in gem_llm.model
+    assert "gemini-2.5-flash" in gem_llm.model
     assert gem_llm.with_structured_output(GrantAnalystOutput) is not None
 
-    ds_llm = create_llm(provider="deepseek", model="deepseek-v4-pro", api_key="sk-fake-deepseek")
-    assert getattr(ds_llm, "model_name", "") == "deepseek-v4-pro"
+    ds_llm = create_llm(provider="deepseek", api_key="sk-fake-deepseek")
+    assert getattr(ds_llm, "model_name", "") == "deepseek-chat"
     assert ds_llm.with_structured_output(GrantAnalystOutput) is not None
 
-    qwen_llm = create_llm(provider="qwen", model="qwen-max", api_key="sk-fake-qwen")
+    qwen_llm = create_llm(provider="qwen", api_key="sk-fake-qwen")
     assert getattr(qwen_llm, "model_name", "") == "qwen-max"
     assert qwen_llm.with_structured_output(GrantAnalystOutput) is not None
 
-    zai_llm = create_llm(provider="zai", model="glm-5", api_key="zai-fake-key")
+    zai_llm = create_llm(provider="zai", api_key="zai-fake-key")
     assert getattr(zai_llm, "model_name", "") == "glm-5"
     assert zai_llm.with_structured_output(GrantAnalystOutput) is not None
 
-    oai_llm = create_llm(provider="openai", model="gpt-4o", api_key="sk-fake-openai-key")
+    oai_llm = create_llm(provider="openai", api_key="sk-fake-openai-key")
+    assert getattr(oai_llm, "model_name", "") == "gpt-4.1"
     assert oai_llm.with_structured_output(GrantAnalystOutput) is not None
     assert oai_llm.with_structured_output(ResearchDesign) is not None
 
-    ant_llm = create_llm(
-        provider="anthropic", model="claude-sonnet-4-5", api_key="sk-ant-fake-key"
-    )
+    ant_llm = create_llm(provider="anthropic", api_key="sk-ant-fake-key")
+    assert getattr(ant_llm, "model", "") == "claude-sonnet-4-5" or getattr(ant_llm, "model_name", "") == "claude-sonnet-4-5"
     assert ant_llm.with_structured_output(GrantAnalystOutput) is not None
 
     # Critical security guarantee: BYOK keys must NEVER leak into process-global os.environ
@@ -483,19 +494,26 @@ def test_agent_phase_errors_surface_try_again_button_and_recover(
     assert inspect_project("retry_proj", graph_opener=_flaky_opener).active_checkpoint == "hitl_select_idea"
     assert grant_analyst_calls == 2
 
-    # 2. Gate 1 confirm fails inside Agent 2 (`lit_reviewer`) -> SqliteSaver poised at `('lit_reviewer',)`
+    # 2. Gate 1 confirm fails inside Agent 2A (`lit_search_and_rank`) -> SqliteSaver poised at `('lit_search_and_rank',)`
     at.button(key="confirm_idea_retry_proj").click()
     at.run()
     assert not at.exception
     info_err_p1 = inspect_project("retry_proj", graph_opener=_flaky_opener)
-    assert info_err_p1.pending_retry_nodes == ("lit_reviewer",)
+    assert info_err_p1.pending_retry_nodes == ("lit_search_and_rank",)
     assert any("Upstream literature API timeout" in err.value for err in at.error)
 
-    # Click `🔄 Try Again` -> resumes Agent 2 WITHOUT re-running Agent 1!
+    # Click `🔄 Try Again` -> resumes Agent 2A WITHOUT re-running Agent 1 -> pauses at hitl_upload_fulltexts -> skip -> hitl_approve_gap!
     at.button(key="btn_retry_phase_retry_proj").click()
     at.run()
     assert not at.exception
-    assert grant_analyst_calls == 2, "Retrying Agent 2 must NOT re-execute Agent 1!"
+    assert grant_analyst_calls == 2, "Retrying Agent 2A must NOT re-execute Agent 1!"
+    assert (
+        inspect_project("retry_proj", graph_opener=_flaky_opener).active_checkpoint
+        == "hitl_upload_fulltexts"
+    )
+    at.button(key="skip_fulltext_retry_proj").click()
+    at.run()
+    assert not at.exception
     assert inspect_project("retry_proj", graph_opener=_flaky_opener).active_checkpoint == "hitl_approve_gap"
 
     # 3. Gate 2 approve fails inside Agent 3 (`research_architect`) -> click `🔄 Try Again` -> Gate 3

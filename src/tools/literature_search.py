@@ -36,27 +36,36 @@ def deduplicate_papers(papers: Iterable[PaperRecord]) -> list[PaperRecord]:
     """
     ordered = sorted(list(papers), key=lambda p: (1 if p.is_preprint else 0))
 
-    seen_dois: set[str] = set()
-    seen_titles: set[str] = set()
+    seen_dois: dict[str, int] = {}
+    seen_titles: dict[str, int] = {}
     used_bibtex_keys: set[str] = set()
     unique_papers: list[PaperRecord] = []
 
     for paper in ordered:
         norm_doi = normalize_doi(paper.doi)
-        if norm_doi:
-            doi_key = norm_doi.lower()
-            if doi_key in seen_dois:
-                continue
-        else:
-            doi_key = None
-
         title_key = _normalize_title_key(paper.title)
-        if not title_key or title_key in seen_titles:
+        if not title_key:
             continue
 
-        if doi_key:
-            seen_dois.add(doi_key)
-        seen_titles.add(title_key)
+        dup_idx: Optional[int] = None
+        if norm_doi and norm_doi.lower() in seen_dois:
+            dup_idx = seen_dois[norm_doi.lower()]
+        elif title_key in seen_titles:
+            dup_idx = seen_titles[title_key]
+
+        if dup_idx is not None:
+            # Carry over Open-Access PDF URL if the preferred journal record lacked one
+            existing = unique_papers[dup_idx]
+            if not existing.oa_pdf_url and paper.oa_pdf_url:
+                unique_papers[dup_idx] = existing.model_copy(
+                    update={"oa_pdf_url": paper.oa_pdf_url}
+                )
+            continue
+
+        cur_idx = len(unique_papers)
+        if norm_doi:
+            seen_dois[norm_doi.lower()] = cur_idx
+        seen_titles[title_key] = cur_idx
 
         base_key = paper.bibtex_key or "refndpaper"
         final_key = base_key

@@ -207,11 +207,17 @@ def clean_academic_text_and_citations(
         _replace_cite,
         out,
     )
+    if "\\cite" in text or "@" in text:
+        out = re.sub(r"\(\s*[,;]*\s*\)", "", out)
 
     # Convert \textbf{...} and \emph{...} / \textit{...} to Markdown bold/italic
     out = re.sub(r"\\textbf\{([^{}]+)\}", r"**\1**", out)
     out = re.sub(r"\\(?:emph|textit)\{([^{}]+)\}", r"*\1*", out)
     out = re.sub(r"\\texttt\{([^{}]+)\}", r"\1", out)
+
+    # Strip inline Markdown backticks (`code` -> code) so Word & PDF contain clean academic prose
+    out = re.sub(r"`([^`\n]+)`", r"\1", out)
+    out = out.replace("`", "")
 
     # Convert inline $...$ math to clean Unicode
     def _clean_math(m: re.Match[str]) -> str:
@@ -232,10 +238,19 @@ def clean_academic_text_and_citations(
         .replace("\\#", "#")
         .replace("\\$", "$")
         .replace("\\_", "_")
+        .replace("\\|", "|")
         .replace("~", " ")
     )
+    out = re.sub(r"\s+([.,;:!?])", r"\1", out)
     out = re.sub(r"[ \t]{2,}", " ", out)
     return out.strip()
+
+
+def _deduplicate_budget_cells(category: str, justification: str) -> tuple[str, str]:
+    """Preserve official Vot codes (e.g. Vot 11000, Vot 21000) while removing duplicated repeated text."""
+    from src.agents.research_architect import deduplicate_budget_item_fields
+
+    return deduplicate_budget_item_fields(category, justification)
 
 
 # ---------------------------------------------------------------------------
@@ -252,23 +267,44 @@ class DocBlock:
     caption: str = ""
 
 
+_TOP_METADATA_LINE_RE = re.compile(
+    r"^\*\*(?:Grant Scheme|Funding Agency|Target Priority|Proposed Duration|Project Duration|"
+    r"Requested Budget|Budget Ceiling|Research Paradigm|Theoretical Lens)\b",
+    flags=re.IGNORECASE,
+)
+
+
 def _parse_markdown_to_blocks(
     md_text: str,
     bib_map: dict[str, BibEntry],
     cited_keys: list[str],
 ) -> list[DocBlock]:
-    """Parse Markdown into structured `DocBlock` items (stripping fenced mermaid blocks)."""
+    """Parse Markdown into structured `DocBlock` items (stripping mermaid, raw bib dumps, & top-matter duplicates)."""
+    # Remove any legacy raw `## 9. Verified References Cited (references.bib)` debug dump
+    cleaned_md = re.sub(
+        r"\n*##\s*\d*\.?\s*Verified References Cited[^\n]*[\s\S]*$",
+        "",
+        md_text,
+        flags=re.IGNORECASE,
+    )
     # Strip ```mermaid ... ``` blocks since we embed 300-DPI PNG figures instead
-    cleaned_md = re.sub(r"```mermaid.*?```", "", md_text, flags=re.DOTALL)
+    cleaned_md = re.sub(r"```mermaid.*?```", "", cleaned_md, flags=re.DOTALL)
     cleaned_md = re.sub(r"!\[[^\]]*\]\([^)]+\)", "", cleaned_md)
 
     lines = cleaned_md.splitlines()
     blocks: list[DocBlock] = []
     idx = 0
+    seen_first_section = False
 
     while idx < len(lines):
         raw = lines[idx].strip()
         if not raw or raw in {"---", "***"}:
+            idx += 1
+            continue
+
+        # Skip duplicate plain-text metadata lines above the first `## ` section
+        # (these fields are already rendered in the top Metadata Summary Table)
+        if not seen_first_section and _TOP_METADATA_LINE_RE.match(raw):
             idx += 1
             continue
 
@@ -277,7 +313,10 @@ def _parse_markdown_to_blocks(
             table_rows: list[list[str]] = []
             while idx < len(lines) and lines[idx].strip().startswith("|"):
                 row_line = lines[idx].strip()
-                cells = [c.strip() for c in row_line.strip("|").split("|")]
+                cells = [
+                    c.replace("\\|", "|").strip()
+                    for c in re.split(r"(?<!\\)\|", row_line.strip("|"))
+                ]
                 # Skip separator rows like |---|---|
                 if not all(re.match(r"^:?-{2,}:?$", c or "---") for c in cells):
                     table_rows.append(
@@ -288,6 +327,14 @@ def _parse_markdown_to_blocks(
                     )
                 idx += 1
             if len(table_rows) >= 2:
+                hdr_joined = " ".join(table_rows[0]).lower()
+                if any(k in hdr_joined for k in ("budget", "vote", "vot", "allocation")) and len(table_rows[0]) >= 3:
+                    for r_i in range(1, len(table_rows)):
+                        row_cells = table_rows[r_i]
+                        if len(row_cells) >= 3 and "total" not in row_cells[0].lower():
+                            c_dedup, j_dedup = _deduplicate_budget_cells(row_cells[0], row_cells[2])
+                            row_cells[0] = c_dedup
+                            row_cells[2] = j_dedup
                 blocks.append(DocBlock(kind="table", rows=table_rows))
             continue
 
@@ -297,6 +344,7 @@ def _parse_markdown_to_blocks(
             idx += 1
             continue
         if raw.startswith("## "):
+            seen_first_section = True
             blocks.append(
                 DocBlock(
                     kind="h2",
@@ -306,6 +354,7 @@ def _parse_markdown_to_blocks(
             idx += 1
             continue
         if raw.startswith("### "):
+            seen_first_section = True
             blocks.append(
                 DocBlock(
                     kind="h3",
@@ -315,6 +364,7 @@ def _parse_markdown_to_blocks(
             idx += 1
             continue
         if raw.startswith("#### "):
+            seen_first_section = True
             blocks.append(
                 DocBlock(
                     kind="h3",
@@ -349,6 +399,7 @@ def _parse_markdown_to_blocks(
                 or nxt.startswith("|")
                 or re.match(r"^(?:[-*•]|\d+\.)\s+", nxt)
                 or nxt in {"---", "***"}
+                or (not seen_first_section and _TOP_METADATA_LINE_RE.match(nxt))
             ):
                 break
             para_lines.append(nxt)
@@ -372,7 +423,7 @@ def _build_proposal_blocks(
     research_design: dict[str, Any],
     bib_map: dict[str, BibEntry],
 ) -> tuple[list[DocBlock], list[BibEntry]]:
-    """Assemble full proposal `DocBlock` list with 300-DPI figures, structured tables, & references."""
+    """Assemble full proposal `DocBlock` list with exact subheading figure placement, tables, & 100%-matched APA References."""
     cited_keys: list[str] = []
     raw_blocks = _parse_markdown_to_blocks(proposal_md, bib_map, cited_keys)
 
@@ -383,17 +434,39 @@ def _build_proposal_blocks(
     mile_png = fig_dir / "milestones_roadmap.png"
 
     has_md_tables = any(b.kind == "table" for b in raw_blocks)
+    has_budget_table = any(
+        b.kind == "table"
+        and b.rows
+        and any(k in " ".join(b.rows[0]).lower() for k in ("budget", "vote", "vot", "allocation"))
+        for b in raw_blocks
+    )
+    has_h3_cf = any(
+        b.kind == "h3" and any(k in b.text.lower() for k in ("2.1", "conceptual framework"))
+        for b in raw_blocks
+    )
+    has_h3_flow = any(
+        b.kind == "h3"
+        and any(k in b.text.lower() for k in ("5.1", "flowchart", "research architecture"))
+        for b in raw_blocks
+    )
+    has_h3_gantt = any(
+        b.kind == "h3"
+        and any(k in b.text.lower() for k in ("6.1", "implementation timeline", "gantt"))
+        for b in raw_blocks
+    )
+
     enriched: list[DocBlock] = []
     inserted_cf = False
     inserted_flow = False
     inserted_schedule = False
     inserted_budget = False
 
-    for blk in raw_blocks:
+    for b_idx, blk in enumerate(raw_blocks):
         enriched.append(blk)
-        if blk.kind == "h2":
-            h_low = blk.text.lower()
-            if not inserted_cf and any(k in h_low for k in ("background", "theoretical", "framework", "literature")):
+        h_low = blk.text.lower()
+
+        if blk.kind == "h3":
+            if not inserted_cf and any(k in h_low for k in ("2.1", "conceptual framework")):
                 if cf_png.exists():
                     enriched.append(
                         DocBlock(
@@ -404,7 +477,78 @@ def _build_proposal_blocks(
                     )
                     inserted_cf = True
 
-            elif not inserted_flow and any(k in h_low for k in ("methodology", "architecture", "methods")):
+            elif not inserted_flow and any(
+                k in h_low for k in ("5.1", "flowchart", "research architecture")
+            ):
+                if flow_png.exists():
+                    enriched.append(
+                        DocBlock(
+                            kind="figure",
+                            image_path=flow_png,
+                            caption="Figure 2: Multi-Stage Research Methodology & Validation Architecture.",
+                        )
+                    )
+                    inserted_flow = True
+
+            elif not inserted_schedule and any(
+                k in h_low for k in ("6.1", "implementation timeline", "gantt")
+            ):
+                if gantt_png.exists():
+                    enriched.append(
+                        DocBlock(
+                            kind="figure",
+                            image_path=gantt_png,
+                            caption="Figure 3: Phased Work-Package Gantt Schedule.",
+                        )
+                    )
+                if mile_png.exists():
+                    enriched.append(
+                        DocBlock(
+                            kind="figure",
+                            image_path=mile_png,
+                            caption="Figure 4: Project Milestones & Measurable KPI Roadmap.",
+                        )
+                    )
+                inserted_schedule = True
+
+            elif any(k in h_low for k in ("6.2", "key project milestones")):
+                # Ensure 6.2 is never left empty if Milestones table was omitted during revision
+                next_blk = raw_blocks[b_idx + 1] if b_idx + 1 < len(raw_blocks) else None
+                if (next_blk is None or next_blk.kind in {"h2", "h3"}) and research_design.get("milestones"):
+                    ms_rows = [["Milestone", "Title", "Target Period", "Deliverables", "KPI Contribution"]]
+                    for ms in research_design["milestones"]:
+                        ms_rows.append(
+                            [
+                                clean_academic_text_and_citations(str(ms.get("milestone_id", "")), bib_map, cited_keys),
+                                clean_academic_text_and_citations(str(ms.get("title", "")), bib_map, cited_keys),
+                                clean_academic_text_and_citations(str(ms.get("target_period") or f"Month {ms.get('target_month', '')}"), bib_map, cited_keys),
+                                clean_academic_text_and_citations(str(ms.get("deliverable") or ms.get("deliverables", "")), bib_map, cited_keys),
+                                clean_academic_text_and_citations(str(ms.get("kpi_metric") or ms.get("kpi_link", "")), bib_map, cited_keys),
+                            ]
+                        )
+                    enriched.append(DocBlock(kind="table", rows=ms_rows))
+
+        elif blk.kind == "h2":
+            if (
+                not has_h3_cf
+                and not inserted_cf
+                and any(k in h_low for k in ("background", "theoretical", "framework", "literature"))
+            ):
+                if cf_png.exists():
+                    enriched.append(
+                        DocBlock(
+                            kind="figure",
+                            image_path=cf_png,
+                            caption="Figure 1: Theoretical & Conceptual Framework.",
+                        )
+                    )
+                    inserted_cf = True
+
+            elif (
+                not has_h3_flow
+                and not inserted_flow
+                and any(k in h_low for k in ("methodology", "architecture", "methods"))
+            ):
                 if flow_png.exists():
                     enriched.append(
                         DocBlock(
@@ -429,7 +573,11 @@ def _build_proposal_blocks(
                     )
                 enriched.append(DocBlock(kind="table", rows=rows))
 
-            elif not inserted_schedule and any(k in h_low for k in ("schedule", "gantt", "milestone", "timeline")):
+            elif (
+                not has_h3_gantt
+                and not inserted_schedule
+                and any(k in h_low for k in ("schedule", "gantt", "milestone", "timeline"))
+            ):
                 if gantt_png.exists():
                     enriched.append(
                         DocBlock(
@@ -448,38 +596,39 @@ def _build_proposal_blocks(
                     )
                 inserted_schedule = True
 
-            elif not inserted_budget and not has_md_tables and "budget" in h_low and research_design.get("budget_breakdown"):
+            elif (
+                not inserted_budget
+                and not has_budget_table
+                and "budget" in h_low
+                and (research_design.get("budget_table") or research_design.get("budget_breakdown"))
+            ):
+                raw_b_list = research_design.get("budget_table") or research_design.get("budget_breakdown") or []
                 currency = str(research_design.get("budget_currency") or "RM")
                 b_rows = [["Budget Category / Vote", f"Allocation ({currency})", "Justification"]]
                 total_amt = 0.0
-                for b in research_design["budget_breakdown"]:
+                for b in raw_b_list:
                     amt = float(b.get("amount") or 0.0)
                     total_amt += amt
-                    b_rows.append(
-                        [
-                            clean_academic_text_and_citations(str(b.get("category", "")), bib_map, cited_keys),
-                            f"{amt:,.2f}",
-                            clean_academic_text_and_citations(str(b.get("justification", "")), bib_map, cited_keys),
-                        ]
-                    )
+                    cat_s = clean_academic_text_and_citations(str(b.get("category", "")), bib_map, cited_keys)
+                    just_s = clean_academic_text_and_citations(str(b.get("justification", "")), bib_map, cited_keys)
+                    cat_s, just_s = _deduplicate_budget_cells(cat_s, just_s)
+                    b_rows.append([cat_s, f"{amt:,.2f}", just_s])
                 b_rows.append(["Total Grant Request", f"{total_amt:,.2f}", "Strictly within funding scheme ceiling"])
                 enriched.append(DocBlock(kind="table", rows=b_rows))
                 inserted_budget = True
 
-    # Append any remaining figures at the end before References if headings used custom names
+    # Append any remaining figures at the end before References only if custom section headings omitted them
     for flag, png, cap in [
-        (inserted_cf, cf_png, "Figure: Theoretical & Conceptual Framework."),
-        (inserted_flow, flow_png, "Figure: Multi-Stage Research Methodology Architecture."),
-        (inserted_schedule, gantt_png, "Figure: Phased Work-Package Gantt Schedule."),
+        (inserted_cf, cf_png, "Figure 1: Theoretical & Conceptual Framework."),
+        (inserted_flow, flow_png, "Figure 2: Multi-Stage Research Methodology Architecture."),
+        (inserted_schedule, gantt_png, "Figure 3: Phased Work-Package Gantt Schedule."),
+        (inserted_schedule, mile_png, "Figure 4: Project Milestones & Measurable KPI Roadmap."),
     ]:
         if not flag and png.exists():
             enriched.append(DocBlock(kind="figure", image_path=png, caption=cap))
 
-    ref_entries = (
-        [bib_map[k] for k in cited_keys if k in bib_map]
-        if cited_keys
-        else list(bib_map.values())
-    )
+    unique_cited_keys = list(dict.fromkeys(cited_keys))
+    ref_entries = [bib_map[k] for k in unique_cited_keys if k in bib_map]
     ref_entries.sort(key=lambda e: (e.inline_label().lower(), e.year))
     return enriched, ref_entries
 
@@ -490,8 +639,9 @@ def _build_proposal_blocks(
 
 
 def _add_formatted_runs_docx(paragraph: Any, text: str) -> None:
-    """Render inline `**bold**` and `*italic*` spans cleanly into `python-docx` runs."""
-    tokens = re.split(r"(\*\*[^*]+\*\*|\*[^*]+\*)", text)
+    """Render inline `**bold**` and `*italic*` spans cleanly into `python-docx` runs (with backticks stripped)."""
+    clean_text = text.replace("`", "")
+    tokens = re.split(r"(\*\*[^*]+\*\*|\*[^*]+\*)", clean_text)
     for tok in tokens:
         if not tok:
             continue
@@ -664,8 +814,8 @@ def _write_blocks_to_docx(
 
 
 def _md_inline_to_reportlab_xml(text: str) -> str:
-    """Escape XML special characters and convert `**bold**` / `*italic*` to ReportLab tags."""
-    safe = xml_escape(text)
+    """Escape XML special characters and convert `**bold**` / `*italic*` to ReportLab tags (stripping backticks)."""
+    safe = xml_escape(text.replace("`", ""))
     safe = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", safe)
     safe = re.sub(r"\*([^*]+)\*", r"<i>\1</i>", safe)
     return safe
@@ -952,24 +1102,46 @@ def export_proposal_docx_and_pdf(
     if rubric:
         subtitle_pairs.extend(
             [
-                ("Grant Scheme", rubric.grant_title),
-                ("Funding Agency", rubric.funding_agency),
+                ("Grant Scheme", rubric.grant_title.replace("`", "")),
+                ("Funding Agency", rubric.funding_agency.replace("`", "")),
             ]
         )
     if idea:
-        subtitle_pairs.append(("Target Priority Theme", idea.target_theme))
+        subtitle_pairs.append(("Target Priority Theme", idea.target_theme.replace("`", "")))
     if rubric:
         subtitle_pairs.extend(
             [
-                ("Project Duration", rubric.project_duration or "24 months"),
-                ("Budget Ceiling", rubric.budget_ceiling or "Within scheme cap"),
+                ("Project Duration", (rubric.project_duration or "24 months").replace("`", "")),
+                ("Budget Ceiling", (rubric.budget_ceiling or "Within scheme cap").replace("`", "")),
             ]
         )
+
+    # Merge Research Paradigm and Theoretical Lens directly into the top Metadata Summary Table
+    rd_dict = research_design if isinstance(research_design, dict) else {}
+    pos_dict = rd_dict.get("paradigm_positioning") if isinstance(rd_dict.get("paradigm_positioning"), dict) else {}
+    cf_dict = rd_dict.get("conceptual_framework") if isinstance(rd_dict.get("conceptual_framework"), dict) else {}
+
+    paradigm_str = str(pos_dict.get("selected_paradigm") or "").strip()
+    if not paradigm_str:
+        m_par = re.search(r"^\*\*Research Paradigm:\*\*\s*(.+)$", proposal_md, flags=re.MULTILINE)
+        if m_par:
+            paradigm_str = m_par.group(1).strip()
+    if paradigm_str:
+        paradigm_clean = clean_academic_text_and_citations(paradigm_str, bib_map)
+        subtitle_pairs.append(("Research Paradigm", paradigm_clean[:1].upper() + paradigm_clean[1:]))
+
+    theory_str = str(cf_dict.get("theory_name") or "").strip()
+    if not theory_str:
+        m_th = re.search(r"^\*\*Theoretical Lens:\*\*\s*(.+)$", proposal_md, flags=re.MULTILINE)
+        if m_th:
+            theory_str = m_th.group(1).strip()
+    if theory_str:
+        subtitle_pairs.append(("Theoretical Lens", clean_academic_text_and_citations(theory_str, bib_map)))
 
     blocks, refs = _build_proposal_blocks(
         project_dir=project_dir,
         proposal_md=proposal_md,
-        research_design=research_design or {},
+        research_design=rd_dict,
         bib_map=bib_map,
     )
 
@@ -1076,20 +1248,18 @@ def export_manuscript_docx_and_pdf(
     blocks.append(DocBlock(kind="h2", text="Declarations and Funding Acknowledgment"))
     blocks.extend(_parse_markdown_to_blocks(manuscript.declarations_md, bib_map, cited_keys))
 
-    ref_entries = (
-        [bib_map[k] for k in cited_keys if k in bib_map]
-        if cited_keys
-        else list(bib_map.values())
-    )
+    abs_clean = clean_academic_text_and_citations(manuscript.abstract, bib_map, cited_keys)
+    kw_clean = "; ".join(k.replace("`", "") for k in manuscript.keywords)
+    clean_title = clean_academic_text_and_citations(manuscript.manuscript_title, bib_map)
+
+    unique_ms_keys = list(dict.fromkeys(cited_keys))
+    ref_entries = [bib_map[k] for k in unique_ms_keys if k in bib_map]
     ref_entries.sort(key=lambda e: (e.inline_label().lower(), e.year))
 
     subtitle_pairs = [
-        ("Target Journal", target_journal),
-        ("Running Head", manuscript.running_head),
+        ("Target Journal", target_journal.replace("`", "")),
+        ("Running Head", manuscript.running_head.replace("`", "")),
     ]
-    abs_clean = clean_academic_text_and_citations(manuscript.abstract, bib_map, cited_keys)
-    kw_clean = "; ".join(manuscript.keywords)
-    clean_title = clean_academic_text_and_citations(manuscript.manuscript_title, bib_map)
 
     docx_path = project_dir / "manuscript.docx"
     _write_blocks_to_docx(

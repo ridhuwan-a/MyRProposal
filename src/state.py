@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, model_validator
 
 ApprovalStatus = Literal["pending", "approved", "revision_requested", "rejected"]
 LiteratureSourceAPI = Literal["semantic_scholar", "openalex", "crossref", "arxiv", "scopus"]
+FullTextStatus = Literal["oa_fetched", "user_uploaded", "abstract_only"]
 AimMode = Literal["guided", "fast_track"]
 ResearchParadigm = Literal["positivism", "interpretivism", "pragmatism"]
 SeedDocType = Literal["journal_article", "policy_blueprint", "statistical_report"]
@@ -25,6 +26,8 @@ PhaseStage = Literal[
     "grant_analysis",
     "grant_review_hitl",
     "literature_review",
+    "fulltext_upload_hitl",
+    "literature_synthesis",
     "literature_review_hitl",
     "gap_refinement",
     "phase_1_complete",
@@ -192,6 +195,70 @@ class PaperRecord(BaseModel):
     is_preprint: bool = Field(
         default=False,
         description="True for working papers / preprints (e.g., arXiv).",
+    )
+    oa_pdf_url: Optional[str] = Field(
+        default=None,
+        description="Direct Open-Access PDF URL if available from S2, OpenAlex, or arXiv.",
+    )
+    fulltext_status: FullTextStatus = Field(
+        default="abstract_only",
+        description="Full-text availability status ('oa_fetched', 'user_uploaded', or 'abstract_only').",
+    )
+    local_pdf_path: Optional[str] = Field(
+        default=None,
+        description="Local filesystem path to the auto-fetched or user-uploaded PDF if available.",
+    )
+
+
+class ShortlistedPaper(BaseModel):
+    """Ranked high-relevance paper surfaced at `hitl_upload_fulltexts` for optional full-text enrichment."""
+
+    bibtex_key: str = Field(..., description="Verified BibTeX key.")
+    paper_id: str = Field(default="", description="Source paper ID.")
+    title: str = Field(..., description="Paper title.")
+    authors: list[str] = Field(default_factory=list, description="Author display names.")
+    year: Optional[int] = Field(default=None, description="Publication year.")
+    venue: Optional[str] = Field(default=None, description="Journal, conference, or preprint venue.")
+    citation_count: int = Field(default=0, ge=0, description="Citation count.")
+    source_api: str = Field(default="semantic_scholar", description="Origin scholarly API.")
+    doi: Optional[str] = Field(default=None, description="Normalized DOI if available.")
+    url: Optional[str] = Field(default=None, description="Landing page or DOI URL.")
+    oa_pdf_url: Optional[str] = Field(default=None, description="Direct Open-Access PDF URL if available.")
+    fulltext_status: FullTextStatus = Field(
+        default="abstract_only",
+        description="'oa_fetched' | 'user_uploaded' | 'abstract_only'.",
+    )
+    local_pdf_path: Optional[str] = Field(
+        default=None, description="Path inside workspace/<project_id>/fulltext_pdfs/<bibtex_key>.pdf."
+    )
+    relevance_score: float = Field(default=0.0, description="Computed multi-signal relevance score.")
+
+
+class FullTextEvidenceCard(BaseModel):
+    """Structured methodological, empirical, and limitation extraction from a full-text scholarly PDF."""
+
+    bibtex_key: str = Field(..., description="Verified BibTeX key matching references.bib.")
+    title: str = Field(..., description="Paper title.")
+    year: Optional[int] = Field(default=None, description="Publication year.")
+    theoretical_framework_used: str = Field(
+        ...,
+        description="Core theory, conceptual lens, or analytical model used by the authors.",
+    )
+    sample_and_context: str = Field(
+        ...,
+        description="Empirical dataset, sample size, geographic/institutional context, and period.",
+    )
+    methodology_and_instruments: str = Field(
+        ...,
+        description="Econometric, experimental, qualitative, or ML methods, instruments, and measures.",
+    )
+    key_empirical_findings: str = Field(
+        ...,
+        description="Concrete effect estimates, qualitative themes, or core analytical results.",
+    )
+    author_stated_limitations_and_future_gaps: list[str] = Field(
+        default_factory=list,
+        description="Specific limitations, boundary conditions, and future research directions stated by the authors.",
     )
 
 
@@ -956,9 +1023,15 @@ class GraphState(TypedDict, total=False):
     selected_idea: Optional[ProjectIdea]
     selected_idea_path: Optional[str]
 
-    # Agent 2 (Literature & Gap Agent) outputs
+    # Agent 2 (Literature & Gap Agent) + Full-Text PDF Enrichment outputs
     search_queries: list[str]
     retrieved_papers: list[PaperRecord]
+    shortlisted_papers: list[dict[str, Any]]
+    fulltext_evidence_cards: list[dict[str, Any]]
+    fulltext_step_completed: bool
+    uploaded_fulltext_pdf_paths: list[str]
+    fulltext_dir: Optional[str]
+    fulltext_evidence_path: Optional[str]
     literature_synthesis: Optional[LiteratureSynthesis]
     lit_review_md: str
     research_gap_md: str

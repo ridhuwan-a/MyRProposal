@@ -509,8 +509,10 @@ def test_phase2_full_graph_design_hitl_refinement_and_proposal_citation_guardrai
         )
         assert graph.get_state(config).next == ("hitl_select_idea",)
 
-        # 2. Resume HITL 1 -> runs Agent 2 -> pauses at HITL Checkpoint 2 (hitl_approve_gap)
+        # 2. Resume HITL 1 -> runs Agent 2A -> hitl_upload_fulltexts -> skip -> Agent 2B -> hitl_approve_gap
         graph.invoke(Command(resume=1), config=config)
+        assert graph.get_state(config).next == ("hitl_upload_fulltexts",)
+        graph.invoke(Command(resume={"skip": True}), config=config)
         assert graph.get_state(config).next == ("hitl_approve_gap",)
 
         # 3. Approve HITL 2 -> routes directly into Agent 3 (research_architect) -> pauses at HITL 3!
@@ -605,6 +607,7 @@ def test_resume_completed_phase1_project_into_phase2_via_cli(
             config=config,
         )
         p1_graph.invoke(Command(resume=1), config=config)
+        p1_graph.invoke(Command(resume={"skip": True}), config=config)
         p1_graph.invoke(Command(resume={"approved": True}), config=config)
         assert p1_graph.get_state(config).next == ()
 

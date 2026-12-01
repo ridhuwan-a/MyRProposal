@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 ENV_FILE_PATH = PROJECT_ROOT / ".env"
 load_dotenv(ENV_FILE_PATH)
 
-DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
+DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
 DEFAULT_GEMINI_TEMPERATURE = 0.2
 DEFAULT_LLM_TIMEOUT_SECONDS = 120.0
 DEFAULT_LLM_MAX_RETRIES = 2
@@ -55,21 +55,12 @@ PROVIDER_KEY_URLS: dict[str, str] = {
     "anthropic": "https://console.anthropic.com/settings/keys",
 }
 
-# `gemini-3.8-flash` is placed FIRST as the default Google model, followed by all
-# available Gemini 4, Gemini 3/3.8, Gemini 2.5, Gemini 2.0, & Gemini 1.5 models.
+# Verified live GA endpoints placed FIRST as safe defaults for every provider,
+# while preserving live model fetching and `Custom Model ID...`.
 PROVIDER_MODEL_CATALOG: dict[str, list[str]] = {
     "gemini": [
-        "gemini-3.8-flash",
-        "gemini-4-carbon",
-        "gemini-4-argon",
-        "gemini-4-neon",
-        "gemini-4-hydrogen",
-        "gemini-3.5-flash",
-        "gemini-3.1-pro",
-        "gemini-3.1-pro-preview",
-        "gemini-3.1-flash-lite",
-        "gemini-2.5-pro",
         "gemini-2.5-flash",
+        "gemini-2.5-pro",
         "gemini-2.5-flash-lite",
         "gemini-2.0-flash",
         "gemini-2.0-flash-lite",
@@ -78,9 +69,6 @@ PROVIDER_MODEL_CATALOG: dict[str, list[str]] = {
         CUSTOM_MODEL_SENTINEL,
     ],
     "deepseek": [
-        "deepseek-flash",
-        "deepseek-v4-pro",
-        "deepseek-v4-flash",
         "deepseek-chat",
         "deepseek-reasoner",
         CUSTOM_MODEL_SENTINEL,
@@ -90,28 +78,19 @@ PROVIDER_MODEL_CATALOG: dict[str, list[str]] = {
         "qwen-plus",
         "qwen-flash",
         "qwen-turbo",
-        "qwen3.8-max",
-        "qwen3.8-plus",
-        "qwen3.8-flash",
-        "qwen3.7-max",
-        "qwen3.7-plus",
         CUSTOM_MODEL_SENTINEL,
     ],
     "zai": [
         "glm-5",
-        "glm-5.4",
-        "glm-5.3",
-        "glm-5.3-flash",
-        "glm-5.2",
         "glm-4.7-flash",
         "glm-4.5",
         CUSTOM_MODEL_SENTINEL,
     ],
     "openai": [
-        "gpt-4o",
-        "gpt-4o-mini",
         "gpt-4.1",
         "gpt-4.1-mini",
+        "gpt-4o",
+        "gpt-4o-mini",
         CUSTOM_MODEL_SENTINEL,
     ],
     "anthropic": [
@@ -257,7 +236,7 @@ def get_gemini_api_key() -> str:
 
 
 def get_gemini_model_name() -> str:
-    """Return the configured Gemini model name (defaults to gemini-3.8-flash)."""
+    """Return the configured Gemini model name (defaults to gemini-2.5-flash)."""
     return get_setting("GEMINI_MODEL", DEFAULT_GEMINI_MODEL) or DEFAULT_GEMINI_MODEL
 
 
@@ -380,7 +359,7 @@ def create_llm(
             raise ValueError(
                 "DeepSeek API key is missing. Please enter your DeepSeek API key (`sk-...`) in the sidebar."
             )
-        final_model = (model or "").strip() or "deepseek-flash"
+        final_model = (model or "").strip() or "deepseek-chat"
         chat = ChatOpenAI(
             model=final_model,
             api_key=final_key,  # type: ignore[arg-type]
@@ -450,7 +429,7 @@ def create_llm(
             raise ValueError(
                 "OpenAI API key is missing. Please enter your OpenAI API key (`sk-...`) in the sidebar."
             )
-        final_model = (model or "").strip() or "gpt-4o"
+        final_model = (model or "").strip() or "gpt-4.1"
         oai_kwargs: dict[str, Any] = dict(kwargs)
         if base_url:
             oai_kwargs["base_url"] = base_url.strip()

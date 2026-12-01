@@ -15,7 +15,12 @@ from langgraph.types import Command, interrupt
 
 from src.agents.grant_analyst import grant_analyst_node
 from src.agents.latex_exporter import latex_exporter_node
-from src.agents.lit_reviewer import lit_reviewer_node, refine_gap_node
+from src.agents.lit_reviewer import (
+    lit_reviewer_node,
+    lit_search_and_rank_node,
+    lit_synthesize_and_gap_node,
+    refine_gap_node,
+)
 from src.agents.manuscript_converter import (
     manuscript_converter_node,
     manuscript_latex_exporter_node,
@@ -52,6 +57,7 @@ __all__ = [
     "load_phase2_workspace_state",
     "load_phase3_workspace_state",
     "hitl_select_idea_node",
+    "hitl_upload_fulltexts_node",
     "hitl_approve_gap_node",
     "hitl_approve_design_node",
     "hitl_approve_final_proposal_node",
@@ -282,6 +288,94 @@ def _parse_approval_decision(
         return False, cleaned, refetch
 
     raise ValueError(f"Unsupported HITL resume payload: {type(resume_value)}")
+
+
+def _parse_fulltext_upload_decision(resume_value: Any) -> tuple[list[str], bool]:
+    """Parse resume payload for `hitl_upload_fulltexts` into `(uploaded_pdf_paths, skip)`."""
+    if resume_value is None or isinstance(resume_value, bool):
+        return [], True
+
+    if isinstance(resume_value, dict):
+        skip = bool(resume_value.get("skip", False))
+        raw_paths = resume_value.get("uploaded_pdf_paths") or []
+        if skip or not raw_paths:
+            return [], True
+        resolved: list[str] = []
+        for item in raw_paths:
+            p = Path(str(item))
+            if p.is_dir():
+                resolved.extend(str(f) for f in sorted(p.glob("*.pdf")))
+            elif p.is_file() and p.suffix.lower() == ".pdf":
+                resolved.append(str(p))
+            elif str(item).strip():
+                resolved.append(str(item).strip())
+        return resolved, (len(resolved) == 0)
+
+    if isinstance(resume_value, (list, tuple)):
+        paths = [str(x).strip() for x in resume_value if str(x).strip()]
+        return paths, (len(paths) == 0)
+
+    if isinstance(resume_value, str):
+        cleaned = resume_value.strip()
+        if not cleaned or cleaned.lower() in {"s", "skip", "none", "no", "n", "continue"}:
+            return [], True
+        candidate = Path(cleaned)
+        if candidate.is_dir():
+            pdfs = [str(f) for f in sorted(candidate.glob("*.pdf"))]
+            return pdfs, (len(pdfs) == 0)
+        if candidate.is_file() and candidate.suffix.lower() == ".pdf":
+            return [str(candidate)], False
+        # Support comma- or semicolon-separated file paths
+        parts = [
+            p.strip()
+            for p in re.split(r"[,;]", cleaned)
+            if p.strip() and Path(p.strip()).is_file()
+        ]
+        return parts, (len(parts) == 0)
+
+    return [], True
+
+
+def hitl_upload_fulltexts_node(state: GraphState) -> dict[str, Any]:
+    """Dedicated HITL gate node 1b: surfaces `shortlisted_papers` for optional full-text PDF upload."""
+    project_id = state.get("project_id") or state.get("thread_id") or "default_project"
+    shortlisted = list(state.get("shortlisted_papers") or [])
+    oa_ready_count = sum(
+        1 for p in shortlisted if p.get("fulltext_status") == "oa_fetched"
+    )
+
+    resume_value = interrupt(
+        {
+            "checkpoint": "hitl_upload_fulltexts",
+            "project_id": project_id,
+            "shortlisted_papers": shortlisted,
+            "oa_ready_count": oa_ready_count,
+            "references_bib_path": state.get("references_bib_path"),
+            "prompt": (
+                "Optionally upload full-text PDFs for shortlisted papers "
+                "(or skip to synthesize literature review & research gaps immediately)."
+            ),
+        }
+    )
+
+    uploaded_paths, skipped = _parse_fulltext_upload_decision(resume_value)
+    comment = (
+        "Skipped optional full-text PDF upload; proceeding with OA PDFs & verified abstracts."
+        if skipped
+        else f"Provided {len(uploaded_paths)} full-text PDF(s) for deep synthesis."
+    )
+    feedback_entry = HumanFeedback(
+        stage="hitl_upload_fulltexts",
+        status="approved",
+        comments=comment,
+    )
+
+    return {
+        "uploaded_fulltext_pdf_paths": uploaded_paths,
+        "fulltext_step_completed": True,
+        "current_stage": "literature_synthesis",
+        "feedback_history": [feedback_entry],
+    }
 
 
 def hitl_approve_gap_node(state: GraphState) -> dict[str, Any]:
@@ -613,34 +707,34 @@ def _route_from_start_phase2(
 
 def _route_after_grant_analyst(
     state: GraphState,
-) -> Literal["hitl_select_idea", "lit_reviewer"]:
+) -> Literal["hitl_select_idea", "lit_search_and_rank"]:
     """Bypass `hitl_select_idea` in Mode B (`aim_mode == 'fast_track'`) when `selected_idea` is populated."""
     if (
         state.get("aim_mode") == "fast_track"
         and state.get("overarching_aim")
         and state.get("selected_idea") is not None
     ):
-        return "lit_reviewer"
+        return "lit_search_and_rank"
     return "hitl_select_idea"
 
 
 def _route_after_gap_review_phase2(
     state: GraphState,
-) -> Literal["research_architect", "refine_gap", "lit_reviewer"]:
+) -> Literal["research_architect", "refine_gap", "lit_search_and_rank"]:
     if state.get("gap_approved"):
         return "research_architect"
     if state.get("refetch_requested"):
-        return "lit_reviewer"
+        return "lit_search_and_rank"
     return "refine_gap"
 
 
 def _route_after_gap_review_phase1_only(
     state: GraphState,
-) -> Literal["end", "refine_gap", "lit_reviewer"]:
+) -> Literal["end", "refine_gap", "lit_search_and_rank"]:
     if state.get("gap_approved"):
         return "end"
     if state.get("refetch_requested"):
-        return "lit_reviewer"
+        return "lit_search_and_rank"
     return "refine_gap"
 
 
@@ -865,8 +959,13 @@ def build_graph(
     )
     builder.add_node("hitl_select_idea", hitl_select_idea_node)
     builder.add_node(
-        "lit_reviewer",
-        lambda state: lit_reviewer_node(state, llm=llm, search_fn=search_fn),
+        "lit_search_and_rank",
+        lambda state: lit_search_and_rank_node(state, llm=llm, search_fn=search_fn),
+    )
+    builder.add_node("hitl_upload_fulltexts", hitl_upload_fulltexts_node)
+    builder.add_node(
+        "lit_synthesize_and_gap",
+        lambda state: lit_synthesize_and_gap_node(state, llm=llm),
     )
     builder.add_node("hitl_approve_gap", hitl_approve_gap_node)
     builder.add_node(
@@ -881,18 +980,20 @@ def build_graph(
             _route_after_grant_analyst,
             {
                 "hitl_select_idea": "hitl_select_idea",
-                "lit_reviewer": "lit_reviewer",
+                "lit_search_and_rank": "lit_search_and_rank",
             },
         )
-        builder.add_edge("hitl_select_idea", "lit_reviewer")
-        builder.add_edge("lit_reviewer", "hitl_approve_gap")
+        builder.add_edge("hitl_select_idea", "lit_search_and_rank")
+        builder.add_edge("lit_search_and_rank", "hitl_upload_fulltexts")
+        builder.add_edge("hitl_upload_fulltexts", "lit_synthesize_and_gap")
+        builder.add_edge("lit_synthesize_and_gap", "hitl_approve_gap")
         builder.add_conditional_edges(
             "hitl_approve_gap",
             _route_after_gap_review_phase1_only,
             {
                 "end": END,
                 "refine_gap": "refine_gap",
-                "lit_reviewer": "lit_reviewer",
+                "lit_search_and_rank": "lit_search_and_rank",
             },
         )
         builder.add_edge("refine_gap", "hitl_approve_gap")
@@ -917,18 +1018,20 @@ def build_graph(
         _route_after_grant_analyst,
         {
             "hitl_select_idea": "hitl_select_idea",
-            "lit_reviewer": "lit_reviewer",
+            "lit_search_and_rank": "lit_search_and_rank",
         },
     )
-    builder.add_edge("hitl_select_idea", "lit_reviewer")
-    builder.add_edge("lit_reviewer", "hitl_approve_gap")
+    builder.add_edge("hitl_select_idea", "lit_search_and_rank")
+    builder.add_edge("lit_search_and_rank", "hitl_upload_fulltexts")
+    builder.add_edge("hitl_upload_fulltexts", "lit_synthesize_and_gap")
+    builder.add_edge("lit_synthesize_and_gap", "hitl_approve_gap")
     builder.add_conditional_edges(
         "hitl_approve_gap",
         _route_after_gap_review_phase2,
         {
             "research_architect": "research_architect",
             "refine_gap": "refine_gap",
-            "lit_reviewer": "lit_reviewer",
+            "lit_search_and_rank": "lit_search_and_rank",
         },
     )
     builder.add_edge("refine_gap", "hitl_approve_gap")

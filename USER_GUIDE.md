@@ -10,13 +10,13 @@
 Your API key is held **only in your current browser tab's memory (`st.session_state`)**. It is never written to disk, logged, or shared with other users.
 
 1. In the left sidebar under **🔑 AI Model & API Key**, select an **AI Provider**:
-   - **Google Gemini** *(Default: `gemini-3.8-flash`, plus Gemini 4 / 3.5 / 3.1 / 2.5 / 2.0 / 1.5; click **🔄 Fetch All Live Google Models** to load all models enabled on your key)* — [Get a Gemini API Key](https://aistudio.google.com/apikey)
-   - **DeepSeek** *(`deepseek-flash`, `deepseek-v4-pro`, `deepseek-v4-flash`, etc.)* — [Get a DeepSeek Key](https://platform.deepseek.com/api_keys)
-   - **Qwen (Alibaba DashScope)** *(`qwen-max`, `qwen-plus`, `qwen-flash`, `qwen3.8-max`, with International/US/China region selector)* — [Get a DashScope Key](https://bailian.console.alibabacloud.com/?apiKey=1)
-   - **Z.ai (GLM)** *(`glm-5`, `glm-5.4`, `glm-5.3`, `glm-5.3-flash`, `glm-4.7-flash`, `glm-4.5`, with Standard & GLM Coding Plan endpoints)* — [Get a Z.ai Key](https://z.ai/manage-apikey/apikey-list)
-   - **OpenAI** *(`gpt-4o`, `gpt-4o-mini`, `gpt-4.1`, `gpt-4.1-mini`)* — [Get an OpenAI Key](https://platform.openai.com/api-keys)
-   - **Anthropic Claude** *(`claude-sonnet-4-5`, `claude-3-7-sonnet-latest`, `claude-3-5-haiku-latest`)* — [Get an Anthropic Key](https://console.anthropic.com/settings/keys)
-   - Choose **`Custom Model ID...`** under any provider to enter any newly released model ID.
+   - **Google Gemini** *(Default: `gemini-2.5-flash`, plus `gemini-2.5-pro`, `gemini-2.5-flash-lite`, `gemini-2.0-flash`, `gemini-1.5-pro`; click **🔄 Fetch All Live Google Models** to load all models enabled on your key)* — [Get a Gemini API Key](https://aistudio.google.com/apikey)
+   - **DeepSeek** *(Default: `deepseek-chat`, plus `deepseek-reasoner`)* — [Get a DeepSeek Key](https://platform.deepseek.com/api_keys)
+   - **Qwen (Alibaba DashScope)** *(Default: `qwen-max`, plus `qwen-plus`, `qwen-flash`, `qwen-turbo`, with International/US/China region selector)* — [Get a DashScope Key](https://bailian.console.alibabacloud.com/?apiKey=1)
+   - **Z.ai (GLM)** *(Default: `glm-5`, plus `glm-4.7-flash`, `glm-4.5`, with Standard & GLM Coding Plan endpoints)* — [Get a Z.ai Key](https://z.ai/manage-apikey/apikey-list)
+   - **OpenAI** *(Default: `gpt-4.1`, plus `gpt-4.1-mini`, `gpt-4o`, `gpt-4o-mini`)* — [Get an OpenAI Key](https://platform.openai.com/api-keys)
+   - **Anthropic Claude** *(Default: `claude-sonnet-4-5`, plus `claude-3-7-sonnet-latest`, `claude-3-5-haiku-latest`)* — [Get an Anthropic Key](https://console.anthropic.com/api-keys)
+   - Choose **`Custom Model ID...`** under any provider to enter any newly released or preview model ID.
 2. Paste your API key into the password box *(or enter an **Invite Code** if provided by your administrator)*.
 
 ---
@@ -33,7 +33,11 @@ Your API key is held **only in your current browser tab's memory (`st.session_st
    - Optionally specify **Philosophical Paradigm** (`positivism`, `interpretivism`, `pragmatism`, or `Auto-Recommend`), **Guiding Theoretical Lens**, **Known Datasets/Sample**, and **Budget Ceiling / Duration / Team KPIs**.
 4. **Click 🚀 Launch Grant Analysis Pipeline:**
    - **HITL Checkpoint 1 (Select Idea):** Pick Candidate 1–3 (with optional modifications) or enter a custom idea.
-   - **Multi-Source Literature Search (Agent 2):** Queries **Semantic Scholar** (2 tries) → **OpenAlex** → **Crossref Polite Pool**, blended with **Elsevier Scopus** (when configured) and recent **arXiv** working papers (`<= 25%` cap), with automated DOI verification and strict BibTeX anti-hallucination enforcement.
+   - **Multi-Source Literature Search & Ranking (Agent 2A):** Queries **Semantic Scholar** (2 tries) → **OpenAlex** → **Crossref Polite Pool**, blended with **Elsevier Scopus** (when configured) and recent **arXiv** working papers (`<= 25%` cap), verifies DOIs, ranks the **top 8–10 most relevant papers**, and automatically fetches available Open-Access full-text PDFs.
+   - **📄 Optional Full-Text PDF Enrichment Checkpoint (`hitl_upload_fulltexts`):**
+     - Review the shortlisted top papers table with status badges (`✅ OA Full Text Ready` vs. `🔒 Abstract Only — Upload PDF if Available`) and 1-click `https://doi.org/...` links to download paywalled articles via your university library.
+     - Upload full-text PDFs for any shortlisted (or additional relevant) papers—Agent 2 automatically matches them by DOI/title (or extracts BibTeX and adds brand-new papers to `references.bib`) and builds structured **Full-Text Evidence Cards** (`fulltext_evidence.json`) capturing theories, sample sizes, instruments, findings, and author-stated limitations.
+     - Click **📚 Process Uploaded PDFs & Synthesize Literature Review** — or click **⏭️ Skip Full-Text Upload & Synthesize Now** to proceed immediately.
    - **HITL Checkpoint 2 (Approve Research Gaps):** Review `research_gap.md`, toggle **Direct Edit** to hand-edit Markdown, or request AI refinement before approving.
 
 ### Phase 2: Research Architecture & Proposal Drafting
