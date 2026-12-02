@@ -154,31 +154,129 @@ def parse_bibtex_file(bib_path: Path) -> dict[str, BibEntry]:
 
 
 _LATEX_SYMBOL_MAP = {
+    r"\rightarrow": "→",
+    r"\epsilon": "ε",
+    r"\approx": "≈",
+    r"\lambda": "λ",
+    r"\Delta": "Δ",
+    r"\Sigma": "Σ",
     r"\alpha": "α",
     r"\beta": "β",
     r"\gamma": "γ",
     r"\delta": "δ",
-    r"\epsilon": "ε",
     r"\theta": "θ",
-    r"\lambda": "λ",
-    r"\mu": "μ",
     r"\sigma": "σ",
-    r"\tau": "τ",
-    r"\chi": "χ",
     r"\omega": "ω",
-    r"\Delta": "Δ",
-    r"\Sigma": "Σ",
-    r"\leq": "≤",
-    r"\le": "≤",
-    r"\geq": "≥",
-    r"\ge": "≥",
-    r"\neq": "≠",
-    r"\approx": "≈",
     r"\times": "×",
+    r"\leq": "≤",
+    r"\geq": "≥",
+    r"\neq": "≠",
+    r"\chi": "χ",
+    r"\tau": "τ",
+    r"\mu": "μ",
+    r"\le": "≤",
+    r"\ge": "≥",
     r"\pm": "±",
-    r"\rightarrow": "→",
     r"\to": "→",
 }
+
+_SUPERSCRIPT_CHAR_MAP = {
+    "0": "⁰",
+    "1": "¹",
+    "2": "²",
+    "3": "³",
+    "4": "⁴",
+    "5": "⁵",
+    "6": "⁶",
+    "7": "⁷",
+    "8": "⁸",
+    "9": "⁹",
+    "+": "⁺",
+    "-": "⁻",
+    "n": "ⁿ",
+}
+
+
+def _repair_mangled_cvi_tokens(text: str) -> str:
+    """Fix OCR/pipe-mangled Content Validity Index tokens (`|-CV|`, `I-CV|`, `|-CVI`) to `I-CVI` / `S-CVI`."""
+    if not text:
+        return ""
+    repaired = re.sub(r"\|-CV\|", "I-CVI", text)
+    repaired = re.sub(r"\|-CVI\b", "I-CVI", repaired)
+    repaired = re.sub(r"\bI-CV\|", "I-CVI", repaired)
+    repaired = re.sub(r"\|I-CVI\|", "I-CVI", repaired)
+    repaired = re.sub(r"\bS-CV\|", "S-CVI", repaired)
+    repaired = re.sub(r"\|S-CVI\|", "S-CVI", repaired)
+    return repaired
+
+
+def _to_unicode_superscript(exp_str: str) -> str:
+    if exp_str and all(ch in _SUPERSCRIPT_CHAR_MAP for ch in exp_str):
+        return "".join(_SUPERSCRIPT_CHAR_MAP[ch] for ch in exp_str)
+    return f"^{exp_str}"
+
+
+def _normalize_math_segment(expr: str) -> str:
+    """Convert an inner LaTeX math segment (without `$`) to clean spaced Unicode prose."""
+    seg = _repair_mangled_cvi_tokens(expr)
+    seg = re.sub(r"\\(?:text|mathrm|mathbf|mathit)\{([^{}]*)\}", r"\1", seg)
+    for cmd, sym in _LATEX_SYMBOL_MAP.items():
+        seg = seg.replace(cmd, sym)
+    seg = seg.replace(">=", "≥").replace("<=", "≤").replace("!=", "≠")
+    seg = seg.replace("\\%", "%").replace("\\_", "_")
+    seg = re.sub(r"_\{([0-9a-zA-Z+-]+)\}", r"_\1", seg)
+    seg = re.sub(r"\^\{([0-9+-n]+)\}", lambda m: _to_unicode_superscript(m.group(1)), seg)
+    seg = re.sub(r"\^([0-9+-n]+)", lambda m: _to_unicode_superscript(m.group(1)), seg)
+    seg = re.sub(r"\^\{([^{}]+)\}", r"^\1", seg)
+    seg = seg.replace("{", "").replace("}", "")
+    seg = re.sub(r"\s*(≥|≤|≠|≈|=|<|>)\s*", r" \1 ", seg)
+    seg = re.sub(r"\s+%", "%", seg)
+    seg = re.sub(r"\s+([.,;:!?])", r"\1", seg)
+    seg = re.sub(r"[ \t]{2,}", " ", seg)
+    return seg.strip()
+
+
+def clean_math_for_prose(text: str) -> str:
+    """Sanitize inline/display LaTeX math (`$N=25$`, `$>=75\\%$`, `$\\alpha>=0.70$`, `$h^2 > 0.60$`) and `|-CV|` to Unicode."""
+    if not text:
+        return ""
+
+    out = _repair_mangled_cvi_tokens(text)
+
+    # Normalize explicit currency prefixes (e.g. US$55,000 -> USD 55,000) so zero raw '$' signs remain
+    out = re.sub(r"\bUS\$\s*(?=\d)", "USD ", out)
+    out = re.sub(r"\bSG\$\s*(?=\d)", "SGD ", out)
+
+    # Convert $$...$$, \(...\), \[...\], and $...$ math expressions
+    out = re.sub(r"\$\$([^$]+?)\$\$", lambda m: _normalize_math_segment(m.group(1)), out)
+    out = re.sub(r"\\\((.+?)\\\)", lambda m: _normalize_math_segment(m.group(1)), out)
+    out = re.sub(r"\\\[(.+?)\\\]", lambda m: _normalize_math_segment(m.group(1)), out)
+    out = re.sub(r"(?<!\\)\$([^\$\n]+?)\$", lambda m: _normalize_math_segment(m.group(1)), out)
+
+    # Clean any bare LaTeX symbols, superscripts, comparisons, or escaped punctuation outside $...$
+    for cmd, sym in _LATEX_SYMBOL_MAP.items():
+        out = out.replace(cmd, sym)
+    out = re.sub(
+        r"(?<=[A-Za-z0-9α-ωΑ-Ω)])\^\{?([0-9+-n]+)\}?",
+        lambda m: _to_unicode_superscript(m.group(1)),
+        out,
+    )
+    out = re.sub(r"(?<!=)>=(?!=)\s*", "≥ ", out)
+    out = re.sub(r"(?<!=)<=(?!=)\s*", "≤ ", out)
+    out = re.sub(r"\s+(≥|≤)", r" \1", out)
+    out = (
+        out.replace("\\%", "%")
+        .replace("\\&", "&")
+        .replace("\\#", "#")
+        .replace("\\_", "_")
+        .replace("\\|", "|")
+        .replace("\\$", "")
+        .replace("$", "")
+    )
+    out = _repair_mangled_cvi_tokens(out)
+    out = re.sub(r"\s+([.,;:!?])", r"\1", out)
+    out = re.sub(r"[ \t]{2,}", " ", out)
+    return out.strip()
 
 
 def clean_academic_text_and_citations(
@@ -186,7 +284,7 @@ def clean_academic_text_and_citations(
     bib_map: dict[str, BibEntry],
     cited_collector: Optional[list[str]] = None,
 ) -> str:
-    """Convert `\\cite{k1, k2}` to `(Author, Year)` & clean inline LaTeX commands for Word/PDF."""
+    """Convert `\\cite{k1, k2}` to `(Author, Year)` & clean inline LaTeX commands/math for Word/PDF."""
     if not text:
         return ""
 
@@ -201,7 +299,8 @@ def clean_academic_text_and_citations(
                 labels.append(bib_map[clean_k].inline_label())
         return f"({'; '.join(labels)})" if labels else ""
 
-    out = re.sub(r"\\cite[a-zA-Z*]*\{([^}]+)\}", _replace_cite, text)
+    out = _repair_mangled_cvi_tokens(text)
+    out = re.sub(r"\\cite[a-zA-Z*]*\{([^}]+)\}", _replace_cite, out)
     out = re.sub(
         r"\[((?:\s*@[A-Za-z0-9_:-]+\s*(?:;\s*@[A-Za-z0-9_:-]+\s*)*))\]",
         _replace_cite,
@@ -219,28 +318,7 @@ def clean_academic_text_and_citations(
     out = re.sub(r"`([^`\n]+)`", r"\1", out)
     out = out.replace("`", "")
 
-    # Convert inline $...$ math to clean Unicode
-    def _clean_math(m: re.Match[str]) -> str:
-        expr = m.group(1)
-        for cmd, sym in _LATEX_SYMBOL_MAP.items():
-            expr = expr.replace(cmd, sym)
-        expr = re.sub(r"_\{?([0-9a-zA-Z]+)\}?", r"_\1", expr)
-        expr = re.sub(r"\^\{?([0-9a-zA-Z+-]+)\}?", r"^\1", expr)
-        return expr.strip()
-
-    out = re.sub(r"(?<!\\)\$([^\$\n]+?)\$", _clean_math, out)
-    for cmd, sym in _LATEX_SYMBOL_MAP.items():
-        out = out.replace(cmd, sym)
-
-    out = (
-        out.replace("\\%", "%")
-        .replace("\\&", "&")
-        .replace("\\#", "#")
-        .replace("\\$", "$")
-        .replace("\\_", "_")
-        .replace("\\|", "|")
-        .replace("~", " ")
-    )
+    out = clean_math_for_prose(out.replace("~", " "))
     out = re.sub(r"\s+([.,;:!?])", r"\1", out)
     out = re.sub(r"[ \t]{2,}", " ", out)
     return out.strip()
@@ -280,11 +358,13 @@ def _parse_markdown_to_blocks(
     cited_keys: list[str],
 ) -> list[DocBlock]:
     """Parse Markdown into structured `DocBlock` items (stripping mermaid, raw bib dumps, & top-matter duplicates)."""
+    # Repair mangled |-CV| tokens upfront so pipe-table splitting never breaks on |-CV|
+    cleaned_md = _repair_mangled_cvi_tokens(md_text)
     # Remove any legacy raw `## 9. Verified References Cited (references.bib)` debug dump
     cleaned_md = re.sub(
         r"\n*##\s*\d*\.?\s*Verified References Cited[^\n]*[\s\S]*$",
         "",
-        md_text,
+        cleaned_md,
         flags=re.IGNORECASE,
     )
     # Strip ```mermaid ... ``` blocks since we embed 300-DPI PNG figures instead
@@ -639,8 +719,8 @@ def _build_proposal_blocks(
 
 
 def _add_formatted_runs_docx(paragraph: Any, text: str) -> None:
-    """Render inline `**bold**` and `*italic*` spans cleanly into `python-docx` runs (with backticks stripped)."""
-    clean_text = text.replace("`", "")
+    """Render inline `**bold**` and `*italic*` spans cleanly into `python-docx` runs (with math & backticks cleaned)."""
+    clean_text = clean_math_for_prose(text.replace("`", ""))
     tokens = re.split(r"(\*\*[^*]+\*\*|\*[^*]+\*)", clean_text)
     for tok in tokens:
         if not tok:
@@ -813,9 +893,42 @@ def _write_blocks_to_docx(
 # ---------------------------------------------------------------------------
 
 
+def _register_unicode_pdf_fonts() -> tuple[str, str, str]:
+    """Register Matplotlib's bundled DejaVuSans TTF family so ReportLab renders `≥`, `≤`, `α`, `²` cleanly."""
+    try:
+        import matplotlib
+        from reportlab.pdfbase import pdfmetrics
+        from reportlab.pdfbase.ttfonts import TTFont
+
+        if "DejaVuSans" not in pdfmetrics.getRegisteredFontNames():
+            ttf_dir = Path(matplotlib.get_data_path()) / "fonts" / "ttf"
+            reg = ttf_dir / "DejaVuSans.ttf"
+            bold = ttf_dir / "DejaVuSans-Bold.ttf"
+            oblique = ttf_dir / "DejaVuSans-Oblique.ttf"
+            bold_oblique = ttf_dir / "DejaVuSans-BoldOblique.ttf"
+            if reg.exists() and bold.exists() and oblique.exists():
+                pdfmetrics.registerFont(TTFont("DejaVuSans", str(reg)))
+                pdfmetrics.registerFont(TTFont("DejaVuSans-Bold", str(bold)))
+                pdfmetrics.registerFont(TTFont("DejaVuSans-Oblique", str(oblique)))
+                if bold_oblique.exists():
+                    pdfmetrics.registerFont(TTFont("DejaVuSans-BoldOblique", str(bold_oblique)))
+                pdfmetrics.registerFontFamily(
+                    "DejaVuSans",
+                    normal="DejaVuSans",
+                    bold="DejaVuSans-Bold",
+                    italic="DejaVuSans-Oblique",
+                    boldItalic="DejaVuSans-BoldOblique" if bold_oblique.exists() else "DejaVuSans-Bold",
+                )
+        if "DejaVuSans" in pdfmetrics.getRegisteredFontNames():
+            return ("DejaVuSans", "DejaVuSans-Bold", "DejaVuSans-Oblique")
+    except Exception:
+        pass
+    return ("Helvetica", "Helvetica-Bold", "Helvetica-Oblique")
+
+
 def _md_inline_to_reportlab_xml(text: str) -> str:
-    """Escape XML special characters and convert `**bold**` / `*italic*` to ReportLab tags (stripping backticks)."""
-    safe = xml_escape(text.replace("`", ""))
+    """Sanitize math/backticks, escape XML special chars, and convert `**bold**` / `*italic*` to ReportLab tags."""
+    safe = xml_escape(clean_math_for_prose(text.replace("`", "")))
     safe = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", safe)
     safe = re.sub(r"\*([^*]+)\*", r"<i>\1</i>", safe)
     return safe
@@ -863,6 +976,7 @@ def _write_blocks_to_pdf(
     )
 
     base = getSampleStyleSheet()
+    font_reg, font_bold, font_italic = _register_unicode_pdf_fonts()
     navy = colors.HexColor("#1F4E79")
     slate = colors.HexColor("#0F172A")
     muted = colors.HexColor("#475569")
@@ -870,7 +984,7 @@ def _write_blocks_to_pdf(
     st_title = ParagraphStyle(
         "AgyTitle",
         parent=base["Title"],
-        fontName="Helvetica-Bold",
+        fontName=font_bold,
         fontSize=16.5,
         leading=21,
         alignment=0,
@@ -880,7 +994,7 @@ def _write_blocks_to_pdf(
     st_h2 = ParagraphStyle(
         "AgyH2",
         parent=base["Heading2"],
-        fontName="Helvetica-Bold",
+        fontName=font_bold,
         fontSize=12.5,
         leading=16,
         textColor=navy,
@@ -890,7 +1004,7 @@ def _write_blocks_to_pdf(
     st_h3 = ParagraphStyle(
         "AgyH3",
         parent=base["Heading3"],
-        fontName="Helvetica-Bold",
+        fontName=font_bold,
         fontSize=10.8,
         leading=14,
         textColor=colors.HexColor("#1E3A5F"),
@@ -900,7 +1014,7 @@ def _write_blocks_to_pdf(
     st_body = ParagraphStyle(
         "AgyBody",
         parent=base["BodyText"],
-        fontName="Helvetica",
+        fontName=font_reg,
         fontSize=10,
         leading=14.2,
         textColor=slate,
@@ -923,13 +1037,13 @@ def _write_blocks_to_pdf(
     st_cell_hdr = ParagraphStyle(
         "AgyCellHdr",
         parent=st_cell,
-        fontName="Helvetica-Bold",
+        fontName=font_bold,
         textColor=colors.white,
     )
     st_caption = ParagraphStyle(
         "AgyCaption",
         parent=st_body,
-        fontName="Helvetica-Oblique",
+        fontName=font_italic,
         fontSize=8.8,
         leading=12,
         alignment=1,

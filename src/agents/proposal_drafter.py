@@ -44,10 +44,14 @@ Synthesize the Grant Rubric, Selected Idea, Optional Seed References, Literature
 4. STRICT ACADEMIC PROSE GUARDRAIL (NO AI SLOP):
    - NEVER use generic AI clichés: `"delve"`, `"groundbreaking"`, `"paradigm-shifting"`, `"holistic"`, `"tapestry"`, `"testament to"`, or `"shed light on"`.
    - Write crisp, precise, evidence-dense disciplinary prose with concrete sample sizes, analytical specifications, and measurable targets.
-5. STRICT CITATION RELEVANCE & ZERO HALLUCINATION POLICY:
+5. STRICT CITATION RELEVANCE, PSYCHOMETRIC RIGOR & ZERO HALLUCINATION POLICY:
    - Cite ONLY `\\cite{key}` entries present in `ALLOWED_BIBTEX_KEYS` (`references.bib`).
    - Consult `ANNOTATED_VERIFIED_REFERENCES` (which shows each paper's `bibtex_key`, `title`, `year`, and 1-sentence abstract summary) BEFORE citing.
-   - NEVER misattribute an unrelated or broad international paper to specific local/national statistics (e.g., NEVER cite an OECD globalization paper for local Malaysian graduate statistics). Prioritize the strongest domain-matched papers in `references.bib`."""
+   - NEVER misattribute an unrelated or broad international paper to specific local/national statistics (e.g., NEVER cite an OECD globalization paper for local Malaysian graduate statistics). Prioritize the strongest domain-matched papers in `references.bib`.
+   - NEVER cite country-specific empirical case studies (e.g., Uganda, Nigeria, Kenya, Ghana, or OECD country reports) to justify generic psychometric or statistical thresholds (such as EFA/pilot sample size, Cronbach's alpha, KMO, Bartlett's test, communalities, or I-CVI)—cite ONLY canonical methodological/psychometric works if present in `ALLOWED_BIBTEX_KEYS`, or state the statistical threshold directly with clear mathematical/methodological justification and zero misattributed empirical citations.
+6. INTELLECTUAL PROPERTY & PRIOR-ART HONESTY GUARDRAIL:
+   - NEVER claim that you performed live, preliminary, or systematic "patent searches" or "prior-art searches" on **MyIPO**, **WIPO Patentscope**, **Google Patents**, **USPTO**, or **Espacenet** unless explicit patent search records appear in `SEED_REFERENCES`.
+   - For Malaysian academic software, instruments, modules, or frameworks, reference **MyIPO Voluntary Notification (Form CR-1)** for copyright protection rather than internal grant-form labels like `"Appendix J"`."""
 
 
 _AI_CLICHE_REPLACEMENTS: list[tuple[re.Pattern[str], str]] = [
@@ -99,15 +103,192 @@ def strip_raw_verified_references_dump(markdown_text: str) -> str:
     ).rstrip() + "\n"
 
 
+_FOREIGN_CASE_STUDY_PATTERNS = re.compile(
+    r"\b(?:uganda|ugandan|nigeria|nigerian|kenya|kenyan|ghana|ghanaian|ethiopia|tanzania|"
+    r"rwanda|zimbabwe|south\s+africa|pakistan|bangladesh|nepal|sri\s+lanka|oecd|"
+    r"sub[- ]saharan|latin\s+america)\b",
+    re.IGNORECASE,
+)
+
+_CANONICAL_METHOD_TITLE_PATTERNS = re.compile(
+    r"\b(?:psychometric|cronbach|factor\s+analysis|structural\s+equation|scale\s+development|"
+    r"scale\s+validation|measurement\s+invariance|content\s+validity|reliability\s+and\s+validity|"
+    r"statistical\s+power|sample\s+size\s+determination|monte\s+carlo|multivariate\s+data|"
+    r"research\s+methods|research\s+design|delphi\s+method)\b",
+    re.IGNORECASE,
+)
+
+_PSYCHOMETRIC_THRESHOLD_SENTENCE_PATTERN = re.compile(
+    r"(?:cronbach'?s?\s*(?:alpha|\\alpha|α)|exploratory\s+factor\s+analysis|\bEFA\b|\bCFA\b|"
+    r"kaiser[-–]meyer[-–]olkin|\bKMO\b|bartlett'?s?\s+test|communalit(?:y|ies)|"
+    r"\bI-CVI\b|\bS-CVI\b|content\s+validity\s+index|internal\s+consistency\s+threshold|"
+    r"psychometric\s+threshold|factor\s+loading[s]?\s*(?:>=|>|≥|above|exceeding|of\s+0\.)|"
+    r"minimum\s+(?:pilot\s+)?sample\s+size\s+for\s+(?:efa|pilot|scale|factor))",
+    re.IGNORECASE,
+)
+
+_UNVERIFIED_PATENT_SEARCH_SENTENCE_PATTERN = re.compile(
+    r"(?:"
+    r"(?:wipo\s+patentscope|patentscope|google\s+patents|espacenet)"
+    r"|"
+    r"(?:preliminary|initial|comprehensive|systematic|live|prior[- ]art|patent)\s+"
+    r"(?:patent\s+|prior[- ]art\s+|ip\s+)?(?:search(?:es)?|screening|database\s+query|audit)\b"
+    r"[^.\n]*(?:\bmyipo\b|\bwipo\b|\buspto\b|patentscope|google\s+patents|reveal(?:ed|s)\s+no\s+prior)"
+    r"|"
+    r"\bsearched\s+(?:across\s+|on\s+)?(?:\bmyipo\b|\bwipo\b|patentscope|google\s+patents|espacenet)"
+    r")",
+    re.IGNORECASE,
+)
+
+
+def has_seed_patent_evidence(seed_refs: Optional[list[dict[str, Any]]]) -> bool:
+    """Return True only when user-supplied `seed_references` explicitly contain patent/prior-art records."""
+    if not seed_refs:
+        return False
+    patent_markers = re.compile(
+        r"\b(?:wipo|patentscope|google\s+patents|espacenet|patent\s+no\.?|prior[- ]art\s+search|uspto)\b",
+        re.IGNORECASE,
+    )
+    for item in seed_refs:
+        if not isinstance(item, dict):
+            continue
+        combined = " ".join(
+            str(item.get(k) or "")
+            for k in ("filename", "title", "summary", "key_excerpts", "text", "content")
+        )
+        if patent_markers.search(combined):
+            return True
+    return False
+
+
+def scrub_unverified_patent_search_claims(
+    markdown_text: str,
+    seed_refs: Optional[list[dict[str, Any]]] = None,
+) -> str:
+    """Remove fabricated claims of live patent/prior-art searches on MyIPO/WIPO/Google Patents unless in `seed_refs`."""
+    if not markdown_text or has_seed_patent_evidence(seed_refs):
+        return markdown_text
+
+    parts = re.split(r"(```mermaid[\s\S]*?```)", markdown_text)
+    for idx in range(0, len(parts), 2):
+        cleaned_lines: list[str] = []
+        for line in parts[idx].splitlines():
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#") or stripped.startswith("|"):
+                if stripped.startswith("|") and _UNVERIFIED_PATENT_SEARCH_SENTENCE_PATTERN.search(line):
+                    line = re.sub(
+                        r"(?:preliminary\s+)?(?:patent|prior[- ]art)\s+search(?:es)?\s+(?:on|across|via)\s+[^|.;]+",
+                        "copyright registration via MyIPO Voluntary Notification (Form CR-1)",
+                        line,
+                        flags=re.IGNORECASE,
+                    )
+                cleaned_lines.append(line)
+                continue
+
+            sentences = re.split(r"(?<=[.!?])\s+", line)
+            kept_sentences = [
+                s for s in sentences if not _UNVERIFIED_PATENT_SEARCH_SENTENCE_PATTERN.search(s)
+            ]
+            if kept_sentences:
+                cleaned_lines.append(" ".join(kept_sentences))
+        parts[idx] = "\n".join(cleaned_lines)
+    return "".join(parts)
+
+
+def _identify_foreign_empirical_case_keys(bib_text: str) -> set[str]:
+    """Identify BibTeX keys whose titles are country-specific empirical case studies rather than methodology works."""
+    if not bib_text:
+        return set()
+    flagged: set[str] = set()
+    for block in re.split(r"(?=^\s*@[A-Za-z]+\s*\{)", bib_text, flags=re.MULTILINE):
+        m_key = re.match(r"^\s*@[A-Za-z]+\s*\{\s*([^,\s]+)\s*,", block)
+        if not m_key:
+            continue
+        key = m_key.group(1).strip()
+        m_title = re.search(r"(?:^|[,{\s])title\s*=\s*[\{\"](.+?)[\}\"](?:\s*,|\s*$)", block, re.IGNORECASE | re.DOTALL | re.MULTILINE)
+        title_str = re.sub(r"[\{\}\s]+", " ", m_title.group(1)).strip() if m_title else block
+        if _FOREIGN_CASE_STUDY_PATTERNS.search(title_str) and not _CANONICAL_METHOD_TITLE_PATTERNS.search(title_str):
+            flagged.add(key)
+    return flagged
+
+
+def scrub_misattributed_psychometric_citations(
+    markdown_text: str,
+    bib_text: str = "",
+) -> str:
+    """Strip foreign empirical case-study citations (`\\cite{...}`) when misapplied to generic psychometric thresholds."""
+    if not markdown_text or not bib_text:
+        return markdown_text
+    foreign_case_keys = _identify_foreign_empirical_case_keys(bib_text)
+    if not foreign_case_keys:
+        return markdown_text
+
+    cite_cmd_re = re.compile(r"\\cite[a-zA-Z*]*\{([^}]+)\}")
+
+    def _filter_cite_in_sentence(sentence: str) -> str:
+        if not _PSYCHOMETRIC_THRESHOLD_SENTENCE_PATTERN.search(sentence):
+            return sentence
+
+        def _repl(match: re.Match[str]) -> str:
+            raw_keys = [k.strip() for k in match.group(1).split(",") if k.strip()]
+            kept = [k for k in raw_keys if k not in foreign_case_keys]
+            if not kept:
+                return ""
+            return f"\\cite{{{', '.join(kept)}}}"
+
+        updated = cite_cmd_re.sub(_repl, sentence)
+        updated = re.sub(r"\(\s*(?:e\.g\.,?\s*|see\s*)?\)", "", updated, flags=re.IGNORECASE)
+        updated = re.sub(r"[ \t]{2,}", " ", updated)
+        updated = re.sub(r"\s+([.,;:!?])", r"\1", updated)
+        return updated
+
+    parts = re.split(r"(```mermaid[\s\S]*?```)", markdown_text)
+    for idx in range(0, len(parts), 2):
+        out_lines: list[str] = []
+        for line in parts[idx].splitlines():
+            if not line.strip() or line.lstrip().startswith("#"):
+                out_lines.append(line)
+                continue
+            if line.lstrip().startswith("|"):
+                out_lines.append(_filter_cite_in_sentence(line))
+                continue
+            sentences = re.split(r"(?<=[.!?])\s+", line)
+            out_lines.append(" ".join(_filter_cite_in_sentence(s) for s in sentences))
+        parts[idx] = "\n".join(out_lines)
+    return "".join(parts)
+
+
+def normalize_malaysian_ip_terminology(markdown_text: str) -> str:
+    """Replace grant-form shorthand `'Appendix J'` in IP/copyright contexts with `'MyIPO Voluntary Notification (Form CR-1)'`."""
+    if not markdown_text:
+        return ""
+    parts = re.split(r"(```mermaid[\s\S]*?```)", markdown_text)
+    for idx in range(0, len(parts), 2):
+        chunk = re.sub(
+            r"\bAppendix\s+J\b(?:\s*\(\s*copyright[^)]*\))?",
+            "MyIPO Voluntary Notification (Form CR-1)",
+            parts[idx],
+            flags=re.IGNORECASE,
+        )
+        parts[idx] = chunk
+    return "".join(parts)
+
+
 def verify_and_sanitize_proposal_citations(
     markdown_text: str,
     valid_bib_keys: set[str],
     *,
     paradigm: Optional[str] = None,
+    bib_text: str = "",
+    seed_refs: Optional[list[dict[str, Any]]] = None,
 ) -> str:
-    """Post-generation Python guardrail scrubbing AI clichés, paradigm leaks, & unverified `\\cite{...}` keys."""
+    """Post-generation Python guardrail scrubbing AI clichés, patent/IP/psychometric leaks, & unverified `\\cite{...}` keys."""
     without_debug_refs = strip_raw_verified_references_dump(markdown_text)
     prose_cleaned = scrub_ai_cliches(without_debug_refs)
+    prose_cleaned = normalize_malaysian_ip_terminology(prose_cleaned)
+    prose_cleaned = scrub_unverified_patent_search_claims(prose_cleaned, seed_refs=seed_refs)
+    if bib_text:
+        prose_cleaned = scrub_misattributed_psychometric_citations(prose_cleaned, bib_text=bib_text)
     parts = re.split(r"(```mermaid[\s\S]*?```)", prose_cleaned)
     cleaned_parts: list[str] = []
     is_interpretivist = (paradigm or "").strip().lower() == "interpretivism"
@@ -159,6 +340,7 @@ def assemble_proposal_markdown(
     bib_text: str,
     valid_bib_keys: set[str],
     currency: str = "RM",
+    seed_refs: Optional[list[dict[str, Any]]] = None,
 ) -> str:
     """Assemble `proposal_v1.md` with Conceptual Framework, 4 PNG visuals, Budget Table, & verified citations."""
     pos = design.paradigm_positioning
@@ -353,7 +535,11 @@ def assemble_proposal_markdown(
     raw_md = "\n".join(lines)
     selected_paradigm = pos.selected_paradigm if pos else None
     sanitized_md = verify_and_sanitize_proposal_citations(
-        raw_md, valid_bib_keys, paradigm=selected_paradigm
+        raw_md,
+        valid_bib_keys,
+        paradigm=selected_paradigm,
+        bib_text=bib_text,
+        seed_refs=seed_refs,
     )
     return sanitized_md
 
@@ -691,6 +877,7 @@ def proposal_drafter_node(
         bib_text=bib_text,
         valid_bib_keys=valid_bib_keys,
         currency=currency,
+        seed_refs=seed_refs,
     )
 
     proposal_path = project_dir / "proposal_v1.md"

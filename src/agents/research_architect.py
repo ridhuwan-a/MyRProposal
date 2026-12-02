@@ -48,10 +48,11 @@ Design a methodologically rigorous research architecture satisfying strict acade
    - **Pragmatism:** Enforce a named Mixed-Methods design (e.g., Explanatory Sequential `QUAN -> qual` or Exploratory Sequential `QUAL -> quan`), strand weighting, and explicit joint-display / meta-inference integration point.
 4. **Theoretical & Conceptual Framework (`conceptual_framework`):**
    - Use `THEORETICAL_LENS` if provided (or propose & justify the strongest scholarly theory if `None`).
-   - Specify `core_constructs_or_variables` with explicit `role` (`IV`, `Mediator`, `Moderator`, `DV` or `Theoretical Lens`, `Core Dimension`, `Phenomenon`) and `operational_definition_or_indicator`, plus `propositions_or_hypotheses`.
-5. **Data & Budget Realism (`methodology`, `gantt_tasks`, `milestones`, `budget_table`):**
+   - Specify `core_constructs_or_variables` with explicit `role` (`IV`, `Mediator`, `Moderator`, `DV` or `Theoretical Lens`, `Core Dimension`, `Phenomenon`) and clean plain-prose `operational_definition_or_indicator` (NEVER embed raw `[bibtex_key]` or `\\cite{...}` tokens inside `operational_definition_or_indicator`), plus `propositions_or_hypotheses`.
+   - If the quantitative strand is an exploratory pilot or scale-validation study (`N <= 100`, EFA/Delphi), frame relationships as exploratory conceptual linkages / propositions (`P1..Pn`) rather than confirmatory causal moderation/mediation tests.
+5. **Data, Timeline, IP & Budget Realism (`methodology`, `gantt_tasks`, `milestones`, `budget_table`):**
    - If `KNOWN_DATASETS_OR_SAMPLE` is specified, anchor all sampling and empirical tasks strictly to those datasets/samples — NEVER invent inaccessible proprietary databases.
-   - Respect `GRANT_CONSTRAINTS` (`duration_months`, `budget_ceiling`, `team_and_kpis`) across 6-10 `gantt_tasks`, chronological `milestones`, and an itemized `budget_table` preserving official grant vote codes where applicable (e.g., `Vot 11000`, `Vot 21000`, `Vot 27000`, `Vot 29000`) without repeating category text verbatim in justification, with sum strictly `<= budget_ceiling`.
+   - Respect `GRANT_CONSTRAINTS` (`duration_months`, `budget_ceiling`, `team_and_kpis`) across 6-10 `gantt_tasks`, chronological `milestones` (ensuring journal submission milestone target months occur *after* empirical data collection/analysis for that objective completes), Malaysian IP copyright deliverables referencing **MyIPO Voluntary Notification (Form CR-1)** (never `"Appendix J"`), and an itemized `budget_table` preserving official grant vote codes where applicable (e.g., `Vot 11000`, `Vot 21000`, `Vot 27000`, `Vot 29000`) with Open-Access APCs under `Vot 29000` kept proportionate (`<= 10%` of `budget_ceiling`) and total sum strictly `<= budget_ceiling`.
 6. **Detailed Visuals:** Populate 3-5 `detailed_flowchart_stages`, plus standalone `flowchart_mermaid` (double-quoted labels `["..."]`) and `gantt_mermaid`."""
 
 
@@ -638,10 +639,10 @@ def _normalize_and_cap_budget_table(
     if not raw_budget:
         target_total = round(effective_cap * 0.98, 2)
         shares = [
-            ("Vot 11000 — Talent & Postgraduate GRA Stipend", 0.48, f"Postgraduate GRA monthly stipend and dedicated research assistance{team_note}."),
-            ("Vot 21000 — Domestic Fieldwork & Conference Travel", 0.14, "Multi-site fieldwork travel, accommodation, and academic conference dissemination."),
-            ("Vot 27000 — Research Supplies & Data Materials", 0.10, "Survey instruments, archival data materials, and fieldwork consumables."),
-            ("Vot 29000 — Professional Services, Software & Open-Access APCs", 0.28, f"Indexed Q1 open-access publication fees, transcription/software licensing, and governance services{team_note}."),
+            ("Vot 11000 — Talent & Postgraduate GRA Stipend", 0.55, f"Postgraduate GRA monthly stipend and dedicated research assistance{team_note}."),
+            ("Vot 21000 — Domestic Fieldwork & Conference Travel", 0.18, "Multi-site fieldwork travel, accommodation, and academic conference dissemination."),
+            ("Vot 27000 — Research Supplies & Data Materials", 0.18, "Survey instruments, archival data materials, software consumables, and fieldwork supplies."),
+            ("Vot 29000 — Open-Access Publication Fees (APCs) & Proofreading", 0.09, f"Proportionate indexed Q1 open-access APCs and professional manuscript editing{team_note}."),
         ]
         items = [
             BudgetLineItem(
@@ -853,20 +854,28 @@ def validate_and_normalize_research_design(
         design.budget_table, ceiling_val, currency, team_kpis, valid_bib_keys
     )
 
+    def _norm_ip_label(txt: str) -> str:
+        return re.sub(
+            r"\bAppendix\s+J\b(?:\s*\(\s*copyright[^)]*\))?",
+            "MyIPO Voluntary Notification (Form CR-1)",
+            txt,
+            flags=re.IGNORECASE,
+        )
+
     norm_milestones: list[MilestoneItem] = []
     for idx, ms in enumerate(design.milestones, start=1):
         tm = min(max(1, int(ms.target_month)), total_months)
         quarter = (tm - 1) // 3 + 1
-        deliv_clean = sanitize_verified_citations(
-            ms.deliverable or ms.deliverables, valid_bib_keys
+        deliv_clean = _norm_ip_label(
+            sanitize_verified_citations(ms.deliverable or ms.deliverables, valid_bib_keys)
         )
-        kpi_clean = sanitize_verified_citations(
-            ms.kpi_metric or ms.kpi_link, valid_bib_keys
+        kpi_clean = _norm_ip_label(
+            sanitize_verified_citations(ms.kpi_metric or ms.kpi_link, valid_bib_keys)
         )
         norm_milestones.append(
             MilestoneItem(
                 milestone_id=ms.milestone_id.strip() or f"M{idx}",
-                title=sanitize_verified_citations(ms.title, valid_bib_keys),
+                title=_norm_ip_label(sanitize_verified_citations(ms.title, valid_bib_keys)),
                 target_month=tm,
                 deliverable=deliv_clean,
                 kpi_metric=kpi_clean,
@@ -1216,6 +1225,8 @@ def _write_design_artifacts(
         project_dir=project_dir,
         conceptual_framework=design.conceptual_framework,
         paradigm=chosen_paradigm,
+        methodology=design.methodology,
+        alignment_matrix=design.alignment_matrix,
     )
 
     design_dict = design.model_dump()

@@ -13,6 +13,7 @@ from src.agents.lit_reviewer import build_annotated_reference_catalog
 from src.agents.proposal_drafter import verify_and_sanitize_proposal_citations
 from src.agents.research_architect import (
     parse_bib_keys_from_file,
+    parse_budget_ceiling_value,
     scrub_positivist_metrics_for_interpretivism,
 )
 from src.config import get_llm, get_project_workspace
@@ -37,13 +38,17 @@ from src.tools.semantic_scholar import normalize_doi, rewrite_bibtex_key
 REVIEW_COMMITTEE_SYSTEM_PROMPT = """You are Agent 5 (3-Member Academic Grant Review Committee) evaluating a research grant proposal in Round {round_num} of 3.
 Simulate three rigorous, independent panel members auditing `CURRENT_PROPOSAL_MD` across four mandatory scholarly quality pillars:
 
-1. **Domain Specialist (Audits Pillars A, B & Citation Relevance):**
-   - **(a) Policy & Statistical Problem Urgency & Citation Fit:** Are problem urgency and national/disciplinary relevance anchored in accurate baseline statistics or policy mandates? Cross-check inline `\\cite{{key}}` citations against `ANNOTATED_VERIFIED_REFERENCES` (`bibtex_key`, `title`, `year`, 1-sentence abstract summary): flag ANY misattributed citation (e.g., citing a broad OECD/globalization paper for local national statistics) and require citing the strongest domain-matched papers in `references.bib`.
-   - **(b) Theoretical & Conceptual Framework Depth:** Are the theoretical lens, construct/dimension roles (`IV`/`Mediator`/`Moderator`/`DV` or interpretive dimensions), and hypotheses/propositions rigorous and well-justified?
+1. **Domain Specialist (Audits Pillars A, B, Citation Relevance & Prior-Art Honesty):**
+   - **(a) Policy & Statistical Problem Urgency & Citation Fit:** Are problem urgency and national/disciplinary relevance anchored in accurate baseline statistics or policy mandates? Cross-check inline `\\cite{{key}}` citations against `ANNOTATED_VERIFIED_REFERENCES` (`bibtex_key`, `title`, `year`, 1-sentence abstract summary): flag ANY misattributed citation (e.g., citing a broad OECD/globalization paper for local national statistics, or citing Uganda/Nigeria/country-specific empirical case studies to justify generic psychometric thresholds like Cronbach's alpha or EFA sample size). Forbid any unverified claims of live patent/prior-art searches on MyIPO, WIPO Patentscope, or Google Patents unless provided in `SEED_REFERENCES`.
+   - **(b) Theoretical & Conceptual Framework Depth:** Are the theoretical lens, construct/dimension roles (`IV`/`Mediator`/`Moderator`/`DV` or interpretive/exploratory dimensions), and hypotheses/propositions rigorous, free of raw `[bibtex_key]` diagram leaks, and aligned with Section 5 (exploratory pilot `N <= 100` EFA/Delphi studies must frame exploratory propositions rather than causal moderation/mediation tests)?
 2. **Methodologist (Audits Pillar C):**
    - **(c) Paradigm–Methodology–Data Coherence:** Does the design maintain strict philosophical coherence (`positivism`: identification, power & endogeneity; `interpretivism`: purposive sampling, thematic saturation & true interpretivist trustworthiness via reflexive journaling, peer debriefing, thick description, member checking, and audit trails — **STRICTLY FORBIDDING** positivist inter-coder reliability metrics like Cohen's kappa `kappa >= 0.80` when Reflexive Thematic Analysis / Braun & Clarke is used; `pragmatism`: named `QUAN`/`QUAL` strand design & joint-display meta-inference) and respect `KNOWN_DATASETS_OR_SAMPLE` without inventing inaccessible datasets?
-3. **Grant Officer (Audits Pillar D & Prose Quality):**
-   - **(d) Budget, Timeline & KPI Realism:** Does the itemized budget preserve official vote codes (e.g., `Vot 11000`, `Vot 21000`, `Vot 27000`, `Vot 29000`) without repeating identical text, and strictly respect `budget_ceiling`, `duration_months`, and `team_and_kpis`? Flag any remaining AI-slop clichés (`delve`, `groundbreaking`, `paradigm-shifting`, `holistic`, `tapestry`, `testament to`, `shed light on`).
+3. **Grant Officer (Audits Pillar D, Malaysian Grant Terminology, Timeline Logic & Prose Quality):**
+   - **(d) Budget, Timeline, IP Terminology & KPI Realism:**
+     1. **Milestone vs. Empirical Timeline Ordering:** Verify that milestone dates for journal submissions occur *after* (or at completion of) the empirical data collection/analysis stage for that objective — flag any premature journal submission scheduled before its empirical data collection/analysis finishes.
+     2. **Malaysian IP Copyright Terminology:** Ensure Malaysian IP copyright filings reference **MyIPO Voluntary Notification (Form CR-1)** rather than internal grant-form labels like `"Appendix J"`.
+     3. **Proportionate Open-Access APC Budget (`Vot 29000`):** Verify that Open-Access APC allocations under `Vot 29000` stay proportionate (`<= 10%` of total grant ceiling) while preserving official vote codes (`Vot 11000`, `Vot 21000`, `Vot 27000`, `Vot 29000`) without duplicate text and strictly respecting `budget_ceiling`, `duration_months`, and `team_and_kpis`.
+     4. Flag any remaining AI-slop clichés (`delve`, `groundbreaking`, `paradigm-shifting`, `holistic`, `tapestry`, `testament to`, `shed light on`).
 
 Scoring & Verdict Rules:
 - Score every criterion from the `GRANT_RUBRIC` on a `0` to `100` scale with concrete justification.
@@ -54,8 +59,8 @@ Scoring & Verdict Rules:
 
 REVISE_PROPOSAL_SYSTEM_PROMPT = """You are the Principal Investigator Reviser in Agent 5 (Round {round_num} of 3).
 Revise `CURRENT_PROPOSAL_MD` to thoroughly resolve EVERY item in `REQUIRED_FIXES`, `CITATION_AUDIT_FLAGS`, and the 3 reviewer critiques:
-1. Strengthen policy/statistical problem urgency, theoretical construct precision, paradigm-methodology coherence (for `interpretivism` / Reflexive Thematic Analysis: NEVER use Cohen's kappa or positivist inter-coder reliability; use reflexive journaling, peer debriefing, thick description, member checking, and audit trails), and itemized budget/KPI realism (preserving `Vot` codes cleanly without duplicate text).
-2. STRICT ACADEMIC PROSE GUARDRAIL: NEVER use AI clichés (`delve`, `groundbreaking`, `paradigm-shifting`, `holistic`, `tapestry`, `testament to`, `shed light on`).
+1. Strengthen policy/statistical problem urgency, theoretical construct precision, paradigm-methodology coherence (for `interpretivism` / Reflexive Thematic Analysis: NEVER use Cohen's kappa or positivist inter-coder reliability; use reflexive journaling, peer debriefing, thick description, member checking, and audit trails), timeline ordering (journal submission milestones MUST occur *after* empirical data collection/analysis finishes for that objective), Malaysian IP terminology (reference **MyIPO Voluntary Notification (Form CR-1)**, NEVER `"Appendix J"`, and NEVER claim unverified live patent/prior-art searches on MyIPO/WIPO Patentscope/Google Patents), and itemized budget/KPI realism (keeping `Vot 29000` Open-Access APCs `<= 10%` of total grant ceiling and preserving `Vot` codes cleanly without duplicate text).
+2. STRICT ACADEMIC PROSE GUARDRAIL: NEVER use AI clichés (`delve`, `groundbreaking`, `paradigm-shifting`, `holistic`, `tapestry`, `testament to`, `shed light on`), and NEVER cite foreign country empirical case studies (e.g., Uganda/Nigeria/OECD) to justify generic psychometric thresholds (Cronbach's alpha, EFA sample size, KMO, I-CVI).
 3. Preserve full proposal structure (`# Title`, numbered `## 1` through `## 8` sections, subheadings `### 2.1`, `### 5.1`, `### 6.1`, `### 6.2`, `### 8.1`, tables, PNG figure links in their exact subheadings, and fenced ```mermaid diagrams). Do NOT add a raw `## 9. Verified References Cited` debug section.
 4. STRICT CITATION RELEVANCE & SURGICAL REPLACEMENT GUARDRAIL:
    - Cite ONLY `\\cite{{key}}` entries listed in `ALLOWED_BIBTEX_KEYS` (`references.bib`), matching each citation strictly to its title, year, and 1-sentence abstract takeaway in `ANNOTATED_VERIFIED_REFERENCES`.
@@ -342,6 +347,167 @@ def init_review_loop_node(state: GraphState) -> dict[str, Any]:
     }
 
 
+def audit_malaysian_grant_and_timeline_compliance(
+    proposal_md: str,
+    research_design: Any,
+    rubric: Optional[GrantRubric] = None,
+    *,
+    max_apc_share: float = 0.10,
+) -> list[str]:
+    """Deterministic Grant Officer audit for (a) milestone-after-data timeline, (b) MyIPO CR-1 vs Appendix J, & (c) Vot 29000 APC <= 10%."""
+    violations: list[str] = []
+    md_text = proposal_md or ""
+
+    rd_dict: dict[str, Any] = (
+        research_design.model_dump()
+        if isinstance(research_design, ResearchDesign)
+        else (dict(research_design) if isinstance(research_design, dict) else {})
+    )
+    tasks = list(rd_dict.get("gantt_tasks") or [])
+    milestones = list(rd_dict.get("milestones") or [])
+    budget_rows = list(rd_dict.get("budget_table") or rd_dict.get("budget_breakdown") or [])
+
+    # (a) Milestone dates for journal submissions MUST occur after empirical data collection/analysis finishes
+    empirical_kw = re.compile(
+        r"\b(?:data|survey|interview|delphi|pilot|fieldwork|collection|experiment|sampling|"
+        r"efa|thematic|estimation|modeling|analysis|validation|extraction|cleaning)\b",
+        re.IGNORECASE,
+    )
+    pure_dissem_kw = re.compile(
+        r"\b(?:dissemination|journal\s+submission|whitepaper|closure|final\s+report)\b",
+        re.IGNORECASE,
+    )
+    ro_empirical_end: dict[str, int] = {}
+    all_empirical_ends: list[int] = []
+
+    for t in tasks:
+        if not isinstance(t, dict):
+            continue
+        t_label = f"{t.get('phase_name', '')} {t.get('task_name', '')}"
+        if not empirical_kw.search(t_label) or pure_dissem_kw.search(t_label):
+            continue
+        try:
+            end_m = int(t.get("end_month") or 0)
+        except (TypeError, ValueError):
+            end_m = 0
+        if end_m <= 0:
+            continue
+        all_empirical_ends.append(end_m)
+        linked_str = str(t.get("linked_ro") or "")
+        ro_matches = re.findall(r"\bRO\d+\b", linked_str.upper())
+        # Record single-RO completion month (multi-RO ranges like RO1-RO2 span multiple objectives)
+        if len(ro_matches) == 1 and "-" not in linked_str and "–" not in linked_str:
+            ro_id = ro_matches[0]
+            ro_empirical_end[ro_id] = max(ro_empirical_end.get(ro_id, 0), end_m)
+
+    journal_sub_kw = re.compile(
+        r"(?:\b(?:journal|scopus|wos|q1|q2|manuscript)\b[^|\n]*\b(?:submi\w+|publication)\b|"
+        r"\bsubmi\w+\s+to\s+[^|\n]*\b(?:journal|scopus|q1|q2)\b)",
+        re.IGNORECASE,
+    )
+    min_empirical_end = min(all_empirical_ends) if all_empirical_ends else 0
+
+    for ms in milestones:
+        if not isinstance(ms, dict):
+            continue
+        ms_id = str(ms.get("milestone_id") or "Milestone")
+        ms_text = " ".join(
+            str(ms.get(k) or "")
+            for k in ("title", "deliverable", "deliverables", "kpi_metric", "kpi_link")
+        )
+        if not journal_sub_kw.search(ms_text):
+            continue
+        tm_raw = ms.get("target_month")
+        if tm_raw is None:
+            m_per = re.search(r"month\s*(\d+)", str(ms.get("target_period") or ""), re.IGNORECASE)
+            tm = int(m_per.group(1)) if m_per else 0
+        else:
+            try:
+                tm = int(tm_raw)
+            except (TypeError, ValueError):
+                tm = 0
+        if tm <= 0:
+            continue
+
+        ms_ros = re.findall(r"\bRO\d+\b", ms_text.upper())
+        flagged_ms = False
+        for ro_id in ms_ros:
+            if ro_id in ro_empirical_end and tm < ro_empirical_end[ro_id]:
+                violations.append(
+                    f"Timeline contradiction in {ms_id} (Month {tm}): journal submission is scheduled "
+                    f"before empirical data collection/analysis for {ro_id} finishes at Month {ro_empirical_end[ro_id]}."
+                )
+                flagged_ms = True
+                break
+        if not flagged_ms and not ms_ros and min_empirical_end > 0 and tm < min_empirical_end:
+            violations.append(
+                f"Timeline contradiction in {ms_id} (Month {tm}): journal submission is scheduled "
+                f"before initial empirical data collection/analysis finishes at Month {min_empirical_end}."
+            )
+
+    # (b) Malaysian IP copyright filings must reference MyIPO Voluntary Notification (Form CR-1), NOT 'Appendix J'
+    combined_ip_scan = md_text + "\n" + json.dumps(milestones, ensure_ascii=False)
+    if re.search(r"\bAppendix\s+J\b", combined_ip_scan, flags=re.IGNORECASE):
+        violations.append(
+            "Malaysian IP terminology mismatch: replace internal grant-form label 'Appendix J' "
+            "with 'MyIPO Voluntary Notification (Form CR-1)' for copyright registration."
+        )
+
+    # (c) Open-access APC budgets under Vot 29000 must stay proportionate (<= 10% of total grant ceiling)
+    ceiling_val, _ = parse_budget_ceiling_value(
+        None, rubric.budget_ceiling if rubric else None
+    )
+    if (ceiling_val is None or ceiling_val <= 0) and budget_rows:
+        ceiling_val = sum(
+            float(b.get("amount") or 0.0) for b in budget_rows if isinstance(b, dict)
+        )
+
+    apc_kw = re.compile(
+        r"\b(?:apc|apcs|open[- ]access|article\s+processing|publication\s+fee)",
+        re.IGNORECASE,
+    )
+    vot29_kw = re.compile(r"\bvot(?:e)?\s*29000\b", re.IGNORECASE)
+
+    if ceiling_val and ceiling_val > 0:
+        checked_vot29_amounts: list[float] = []
+        for b in budget_rows:
+            if not isinstance(b, dict):
+                continue
+            cat_just = f"{b.get('category', '')} {b.get('justification', '')}"
+            if vot29_kw.search(cat_just) and apc_kw.search(cat_just):
+                try:
+                    checked_vot29_amounts.append(float(b.get("amount") or 0.0))
+                except (TypeError, ValueError):
+                    pass
+
+        if not checked_vot29_amounts and md_text:
+            for line in md_text.splitlines():
+                if line.strip().startswith("|") and vot29_kw.search(line) and apc_kw.search(line):
+                    cells = [c.strip() for c in line.strip().strip("|").split("|")]
+                    if len(cells) >= 2:
+                        num_m = re.search(r"(\d[\d,]*(?:\.\d+)?)", cells[1])
+                        if num_m:
+                            try:
+                                checked_vot29_amounts.append(
+                                    float(num_m.group(1).replace(",", ""))
+                                )
+                            except ValueError:
+                                pass
+
+        if checked_vot29_amounts:
+            total_apc_vot29 = sum(checked_vot29_amounts)
+            max_allowed_apc = ceiling_val * max_apc_share
+            if total_apc_vot29 > max_allowed_apc + 1e-6:
+                share_pct = (total_apc_vot29 / ceiling_val) * 100.0
+                violations.append(
+                    f"Disproportionate Open-Access APC budget under Vot 29000 ({total_apc_vot29:,.2f}, "
+                    f"{share_pct:.1f}% of grant ceiling {ceiling_val:,.2f}): cap Vot 29000 APC allocation "
+                    f"at <= {max_apc_share * 100:.0f}% ({max_allowed_apc:,.2f})."
+                )
+
+    return violations
+
+
 def _extract_selected_paradigm(research_design: Any) -> Optional[str]:
     if isinstance(research_design, ResearchDesign):
         return (
@@ -413,16 +579,30 @@ def review_committee_node(
         ]
     )
 
+    deterministic_violations = audit_malaysian_grant_and_timeline_compliance(
+        current_md, research_design, rubric
+    )
+    grant_critiques = list(panel_draft.grant_officer_critique or [])
+    req_fixes = list(panel_draft.required_fixes or [])
+    verdict = panel_draft.panel_verdict
+    for v_msg in deterministic_violations:
+        if v_msg not in grant_critiques:
+            grant_critiques.append(v_msg)
+        if v_msg not in req_fixes:
+            req_fixes.append(v_msg)
+    if deterministic_violations and verdict == "Fundable as is":
+        verdict = "Minor Revisions"
+
     exact_score = compute_weighted_score(panel_draft.criterion_scores)
     round_result = ReviewRoundResult(
         round_number=round_num,
         criterion_scores=panel_draft.criterion_scores,
         overall_weighted_score=exact_score,
-        panel_verdict=panel_draft.panel_verdict,
+        panel_verdict=verdict,
         domain_specialist_critique=panel_draft.domain_specialist_critique,
         methodologist_critique=panel_draft.methodologist_critique,
-        grant_officer_critique=panel_draft.grant_officer_critique,
-        required_fixes=panel_draft.required_fixes,
+        grant_officer_critique=grant_critiques,
+        required_fixes=req_fixes,
         citation_audit_flags=list(panel_draft.citation_audit_flags or []),
         revision_changelog=[],
     )
@@ -665,12 +845,27 @@ def revise_proposal_node(
         and len(audit_flags) == 0
     )
 
+    bib_file_for_sanitize = project_dir / "references.bib"
+    active_bib_text = (
+        bib_file_for_sanitize.read_text(encoding="utf-8")
+        if bib_file_for_sanitize.exists()
+        else ""
+    )
+    seed_refs = list(state.get("seed_references") or [])
+    if not seed_refs and (project_dir / "seed_references.json").exists():
+        try:
+            seed_refs = json.loads((project_dir / "seed_references.json").read_text(encoding="utf-8"))
+        except Exception:
+            seed_refs = []
+
     if early_stop:
         # Already >= 90/100 with zero remaining fixes/flags — keep sanitized current_md without burning an extra LLM call
         sanitized_md = verify_and_sanitize_proposal_citations(
             _ensure_mermaid_blocks_preserved(current_md, flowchart_mmd, timeline_mmd),
             valid_bib_keys,
             paradigm=selected_paradigm,
+            bib_text=active_bib_text,
+            seed_refs=seed_refs,
         )
         early_note = (
             f"Early stopping triggered at Round {round_num} — proposal achieved "
@@ -715,7 +910,11 @@ def revise_proposal_node(
             revision.revised_proposal_md, flowchart_mmd, timeline_mmd
         )
         sanitized_md = verify_and_sanitize_proposal_citations(
-            with_diagrams, valid_bib_keys, paradigm=selected_paradigm
+            with_diagrams,
+            valid_bib_keys,
+            paradigm=selected_paradigm,
+            bib_text=active_bib_text,
+            seed_refs=seed_refs,
         )
         applied_changelog = surgical_notes + list(revision.revision_changelog)
 
@@ -818,11 +1017,30 @@ def polish_final_proposal_node(
         ]
     )
 
+    bib_file_for_polish = project_dir / "references.bib"
+    polish_bib_text = (
+        bib_file_for_polish.read_text(encoding="utf-8")
+        if bib_file_for_polish.exists()
+        else ""
+    )
+    polish_seed_refs = list(state.get("seed_references") or [])
+    if not polish_seed_refs and (project_dir / "seed_references.json").exists():
+        try:
+            polish_seed_refs = json.loads(
+                (project_dir / "seed_references.json").read_text(encoding="utf-8")
+            )
+        except Exception:
+            polish_seed_refs = []
+
     with_diagrams = _ensure_mermaid_blocks_preserved(
         polished.revised_proposal_md, flowchart_mmd, timeline_mmd
     )
     sanitized_md = verify_and_sanitize_proposal_citations(
-        with_diagrams, valid_bib_keys, paradigm=selected_paradigm
+        with_diagrams,
+        valid_bib_keys,
+        paradigm=selected_paradigm,
+        bib_text=polish_bib_text,
+        seed_refs=polish_seed_refs,
     )
 
     final_path = project_dir / "proposal_final.md"

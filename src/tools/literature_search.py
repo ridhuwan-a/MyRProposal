@@ -10,11 +10,18 @@ from typing import Any, Iterable, Optional
 from src.config import get_elsevier_api_key
 from src.state import PaperRecord
 from src.tools.arxiv_client import search_arxiv
-from src.tools.crossref import search_crossref, verify_and_enrich_doi
+from src.tools.crossref import (
+    DOI_TITLE_SIMILARITY_THRESHOLD,
+    compute_title_similarity,
+    normalize_title_for_matching,
+    search_crossref,
+    verify_and_enrich_doi,
+)
 from src.tools.elsevier_scopus import search_scopus
 from src.tools.openalex import search_openalex
 from src.tools.semantic_scholar import (
     SemanticScholarSearchError,
+    build_article_bibtex,
     normalize_doi,
     rewrite_bibtex_key,
     search_semantic_scholar,
@@ -23,16 +30,60 @@ from src.tools.semantic_scholar import (
 
 def _normalize_title_key(title: str) -> str:
     """Lowercase alphanumeric title fingerprint for deduplication."""
-    lowered = title.lower().strip()
-    return re.sub(r"[^a-z0-9]+", " ", lowered).strip()
+    return normalize_title_for_matching(title)
+
+
+def merge_external_doi_if_verified(
+    base: PaperRecord,
+    external_doi: Optional[str],
+    external_title: str,
+    *,
+    min_similarity: float = DOI_TITLE_SIMILARITY_THRESHOLD,
+) -> PaperRecord:
+    """Attach an external DOI onto `base` ONLY when title similarity >= `min_similarity` (0.85).
+
+    Strictly preserves `base.title` and `base.venue` so metadata from two unrelated papers
+    is never hybridized.
+    """
+    norm_ext_doi = normalize_doi(external_doi)
+    if not norm_ext_doi or base.doi:
+        return base
+    if compute_title_similarity(base.title, external_title) < min_similarity:
+        return base
+
+    updated_bib = base.bibtex
+    if updated_bib and "doi" not in updated_bib.lower():
+        closing_idx = updated_bib.rfind("}")
+        if closing_idx != -1:
+            prefix = updated_bib[:closing_idx].rstrip()
+            if not prefix.endswith(","):
+                prefix += ","
+            updated_bib = f"{prefix}\n  doi = {{{norm_ext_doi}}}\n}}"
+    elif not updated_bib:
+        updated_bib = build_article_bibtex(
+            bibtex_key=base.bibtex_key or "refndpaper",
+            title=base.title,
+            authors=base.authors,
+            year=base.year,
+            venue=base.venue,
+            doi=norm_ext_doi,
+            url=base.url,
+        )
+
+    return base.model_copy(
+        update={
+            "doi": norm_ext_doi,
+            "bibtex": updated_bib,
+        }
+    )
 
 
 def deduplicate_papers(papers: Iterable[PaperRecord]) -> list[PaperRecord]:
-    """Deduplicate papers by normalized DOI first, then normalized lowercase title.
+    """Deduplicate papers by normalized DOI first, then verified title similarity (`>= 0.85`).
 
     Always prefers peer-reviewed journal records (`is_preprint=False`) over preprints
-    (`is_preprint=True`) when duplicates exist across sources, and guarantees collision-free
-    `bibtex_key` values.
+    (`is_preprint=True`), guarantees collision-free `bibtex_key` values, and NEVER merges
+    a DOI, title, or venue across records whose title similarity is `< 0.85`.
     """
     ordered = sorted(list(papers), key=lambda p: (1 if p.is_preprint else 0))
 
@@ -52,14 +103,37 @@ def deduplicate_papers(papers: Iterable[PaperRecord]) -> list[PaperRecord]:
             dup_idx = seen_dois[norm_doi.lower()]
         elif title_key in seen_titles:
             dup_idx = seen_titles[title_key]
+        else:
+            # Check near-identical title duplicates (>= 0.85) only when at least one record lacks a DOI
+            for idx, existing_candidate in enumerate(unique_papers):
+                if existing_candidate.doi and norm_doi:
+                    continue
+                if (
+                    compute_title_similarity(existing_candidate.title, paper.title)
+                    >= DOI_TITLE_SIMILARITY_THRESHOLD
+                ):
+                    dup_idx = idx
+                    break
 
         if dup_idx is not None:
-            # Carry over Open-Access PDF URL if the preferred journal record lacked one
             existing = unique_papers[dup_idx]
-            if not existing.oa_pdf_url and paper.oa_pdf_url:
-                unique_papers[dup_idx] = existing.model_copy(
-                    update={"oa_pdf_url": paper.oa_pdf_url}
-                )
+            sim = compute_title_similarity(existing.title, paper.title)
+            if sim >= DOI_TITLE_SIMILARITY_THRESHOLD:
+                updated_existing = existing
+                if not updated_existing.doi and norm_doi:
+                    updated_existing = merge_external_doi_if_verified(
+                        updated_existing,
+                        norm_doi,
+                        paper.title,
+                        min_similarity=DOI_TITLE_SIMILARITY_THRESHOLD,
+                    )
+                    if updated_existing.doi:
+                        seen_dois[updated_existing.doi.lower()] = dup_idx
+                if not updated_existing.oa_pdf_url and paper.oa_pdf_url:
+                    updated_existing = updated_existing.model_copy(
+                        update={"oa_pdf_url": paper.oa_pdf_url}
+                    )
+                unique_papers[dup_idx] = updated_existing
             continue
 
         cur_idx = len(unique_papers)

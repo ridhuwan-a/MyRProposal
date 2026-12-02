@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import difflib
 import html
 import re
 from typing import Any, Optional
@@ -17,6 +18,8 @@ from src.tools.semantic_scholar import (
     normalize_query,
     rewrite_bibtex_key,
 )
+
+DOI_TITLE_SIMILARITY_THRESHOLD = 0.85
 
 CROSSREF_WORKS_URL = "https://api.crossref.org/works"
 CROSSREF_SELECT = (
@@ -167,15 +170,90 @@ def search_crossref(
     return papers
 
 
+def _extract_bibtex_field_value(raw_bib: str, field_name: str = "title") -> str:
+    """Extract a top-level BibTeX field (e.g. `title`) handling nested braces and quotes."""
+    if not raw_bib:
+        return ""
+    pattern = re.compile(
+        rf"(?:^|[,{{\s]){re.escape(field_name)}\s*=\s*",
+        flags=re.IGNORECASE | re.MULTILINE,
+    )
+    match = pattern.search(raw_bib)
+    if not match:
+        return ""
+    pos = match.end()
+    n = len(raw_bib)
+    while pos < n and raw_bib[pos].isspace():
+        pos += 1
+    if pos >= n:
+        return ""
+
+    if raw_bib[pos] == "{":
+        depth = 0
+        chars: list[str] = []
+        while pos < n:
+            ch = raw_bib[pos]
+            if ch == "{":
+                depth += 1
+                if depth > 1:
+                    chars.append(ch)
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    break
+                chars.append(ch)
+            else:
+                chars.append(ch)
+            pos += 1
+        raw_val = "".join(chars)
+    elif raw_bib[pos] == '"':
+        pos += 1
+        chars = []
+        while pos < n:
+            ch = raw_bib[pos]
+            if ch == '"' and raw_bib[pos - 1] != "\\":
+                break
+            chars.append(ch)
+            pos += 1
+        raw_val = "".join(chars)
+    else:
+        end_match = re.search(r"[,\n}]", raw_bib[pos:])
+        raw_val = raw_bib[pos : pos + end_match.start()] if end_match else raw_bib[pos:]
+
+    cleaned = re.sub(r"\\[a-zA-Z]+\s*", " ", raw_val)
+    cleaned = cleaned.replace("{", "").replace("}", "")
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def normalize_title_for_matching(title: str) -> str:
+    """Lowercase alphanumeric title fingerprint for similarity comparison and deduplication."""
+    lowered = html.unescape(title or "").lower().strip()
+    return re.sub(r"[^a-z0-9]+", " ", lowered).strip()
+
+
+def compute_title_similarity(title_a: str, title_b: str) -> float:
+    """Compute normalized sequence similarity [0.0, 1.0] between two academic paper titles."""
+    norm_a = normalize_title_for_matching(title_a)
+    norm_b = normalize_title_for_matching(title_b)
+    if not norm_a or not norm_b:
+        return 0.0
+    if norm_a == norm_b:
+        return 1.0
+    return difflib.SequenceMatcher(None, norm_a, norm_b).ratio()
+
+
 def verify_and_enrich_doi(
     paper: PaperRecord,
     *,
     timeout: float = 5.0,
+    min_title_similarity: float = DOI_TITLE_SIMILARITY_THRESHOLD,
 ) -> PaperRecord:
     """Verify DOI existence via `doi.org` content negotiation & upgrade BibTeX while keeping `bibtex_key`.
 
-    Gracefully falls back to the paper's existing generated BibTeX on timeout, network error, or 404
-    so the pipeline never blocks.
+    Enforces strict title-DOI alignment (`compute_title_similarity >= 0.85`): if `doi.org` resolves
+    to a BibTeX record whose title belongs to a different paper (`< 0.85`), the mismatched external
+    DOI and BibTeX are rejected so a wrong DOI is NEVER merged onto `paper.title` / `paper.venue`.
+    Gracefully falls back to the paper's existing generated BibTeX on timeout, network error, or 404.
     """
     norm_doi = normalize_doi(paper.doi)
     if not norm_doi:
@@ -194,6 +272,31 @@ def verify_and_enrich_doi(
         if resp.status_code == 200:
             raw_bib = (resp.text or "").strip()
             if raw_bib.startswith("@") and "{" in raw_bib:
+                fetched_title = _extract_bibtex_field_value(raw_bib, "title")
+                if fetched_title and paper.title:
+                    sim = compute_title_similarity(paper.title, fetched_title)
+                    if sim < min_title_similarity:
+                        clean_key = paper.bibtex_key or generate_bibtex_key(
+                            paper.authors, paper.year, paper.title
+                        )
+                        rebuilt_bib = build_article_bibtex(
+                            bibtex_key=clean_key,
+                            title=paper.title,
+                            authors=paper.authors,
+                            year=paper.year,
+                            venue=paper.venue,
+                            doi=None,
+                            url=paper.url if paper.url and norm_doi not in paper.url else None,
+                        )
+                        return paper.model_copy(
+                            update={
+                                "doi": None,
+                                "doi_verified": False,
+                                "bibtex_key": clean_key,
+                                "bibtex": rebuilt_bib,
+                            }
+                        )
+
                 updated_bib = (
                     rewrite_bibtex_key(raw_bib, paper.bibtex_key)
                     if paper.bibtex_key

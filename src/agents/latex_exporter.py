@@ -687,6 +687,8 @@ def _ensure_figures_present_on_disk(
             project_dir=project_dir,
             conceptual_framework=parsed_design.conceptual_framework,
             paradigm=chosen_paradigm,
+            methodology=parsed_design.methodology,
+            alignment_matrix=parsed_design.alignment_matrix,
         )
     else:
         generate_all_project_figures(

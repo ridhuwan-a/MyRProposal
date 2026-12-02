@@ -45,17 +45,43 @@ _BASE_RCPARAMS = {
 }
 
 
-def _strip_latex_cites_for_figure(text: str) -> str:
-    r"""Clean LaTeX `\cite{...}` tokens into readable bracketed keys for figure labels."""
+def strip_citations_for_figure(text: str) -> str:
+    r"""Remove LaTeX `\cite{...}` commands and bracketed `[bibtex_key]` tokens from figure labels."""
     if not text:
         return ""
-    cleaned = re.sub(r"\\cite[a-zA-Z]*\{([^}]*)\}", r"[\1]", text)
+    cleaned = re.sub(r"\\cite[a-zA-Z*]*\{[^}]*\}", "", text)
+    cleaned = re.sub(r"\[\s*@[^\]]+\]", "", cleaned)
+    cleaned = re.sub(
+        r"\[\s*@?[A-Za-z][A-Za-z0-9_:-]*(?:19|20)\d{2}[A-Za-z0-9_:-]*"
+        r"(?:\s*[,;]\s*@?[A-Za-z][A-Za-z0-9_:-]*(?:19|20)\d{2}[A-Za-z0-9_:-]*)*\s*\]",
+        "",
+        cleaned,
+    )
+    cleaned = re.sub(
+        r"\[\s*[a-z][a-z0-9_:-]{2,}(?:\s*[,;]\s*[a-z][a-z0-9_:-]{2,})*\s*\]",
+        "",
+        cleaned,
+    )
+    cleaned = re.sub(r"\s+([.,;:!?])", r"\1", cleaned)
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
+_strip_latex_cites_for_figure = strip_citations_for_figure
+
+
+def _strip_definition_brackets(text: str) -> str:
+    """Strip any remaining `[bibtex_key]` citation brackets inside operational definitions."""
+    cleaned = strip_citations_for_figure(text)
+    if not cleaned:
+        return ""
+    cleaned = re.sub(r"\[\s*[A-Za-z_][A-Za-z0-9_:-]*(?:\s*[,;]\s*[A-Za-z_][A-Za-z0-9_:-]*)*\s*\]", "", cleaned)
+    cleaned = re.sub(r"\s+([.,;:!?])", r"\1", cleaned)
     return re.sub(r"\s+", " ", cleaned).strip()
 
 
 def _wrap_full_lines(text: str, width: int) -> list[str]:
     """Wrap text on whole-word boundaries without mid-word splitting or truncation."""
-    clean = _strip_latex_cites_for_figure(text)
+    clean = strip_citations_for_figure(text)
     if not clean:
         return ["—"]
     lines = textwrap.wrap(
@@ -64,15 +90,20 @@ def _wrap_full_lines(text: str, width: int) -> list[str]:
     return lines or [clean]
 
 
-def _wrap_block(text: str, width: int, max_lines: int = 7) -> str:
-    """Wrap text cleanly on word boundaries; truncate only at whole words if extreme."""
-    clean = _strip_latex_cites_for_figure(text)
+def _wrap_full_text(text: str, width: int) -> str:
+    """Wrap text across full whole-word lines with zero `...` truncation."""
+    return "\n".join(_wrap_full_lines(text, width))
+
+
+def _wrap_block(text: str, width: int, max_lines: Optional[int] = None) -> str:
+    """Wrap text cleanly on word boundaries; never truncates unless `max_lines` is explicitly set."""
+    clean = strip_citations_for_figure(text)
     if not clean:
         return "—"
     wrapped_lines = textwrap.wrap(
         clean, width=max(10, width), break_long_words=False, break_on_hyphens=False
     )
-    if len(wrapped_lines) > max_lines:
+    if max_lines is not None and len(wrapped_lines) > max_lines:
         kept = wrapped_lines[:max_lines]
         last = kept[-1].rstrip(".,;: ")
         if len(last) > width - 3 and " " in last:
@@ -126,12 +157,11 @@ def parse_total_months(
     return max(12, max_observed)
 
 
-def generate_gantt_png(
+def prepare_gantt_render_spec(
     gantt_tasks: Iterable[GanttTask | dict[str, Any]],
     total_months: int,
-    output_path: str | Path,
-) -> Path:
-    """Render a 300-DPI phased horizontal Gantt chart to `figures/gantt_chart.png`."""
+) -> dict[str, Any]:
+    """Pre-compute full non-truncated Gantt task labels, legend labels, and dynamic figure height."""
     parsed_tasks = [
         t if isinstance(t, GanttTask) else GanttTask.model_validate(t)
         for t in gantt_tasks
@@ -156,12 +186,7 @@ def generate_gantt_png(
             ),
         ]
 
-    horizon = max(
-        total_months,
-        max(t.end_month for t in parsed_tasks),
-    )
-
-    # Map unique phases to palette colors in order of appearance
+    horizon = max(total_months, max(t.end_month for t in parsed_tasks))
     phases_in_order: list[str] = []
     for t in parsed_tasks:
         if t.phase_name not in phases_in_order:
@@ -171,15 +196,60 @@ def generate_gantt_png(
         for idx, phase in enumerate(phases_in_order)
     }
 
+    y_labels: list[str] = []
+    for task in parsed_tasks:
+        raw_label = f"[{task.task_id}] {task.task_name} ({task.linked_ro})"
+        y_labels.append(_wrap_full_text(raw_label, width=40))
+
+    legend_labels = [_wrap_full_text(p, width=42) for p in phases_in_order]
+    total_y_lines = sum(lbl.count("\n") + 1 for lbl in y_labels)
+    max_legend_lines = max((lbl.count("\n") + 1 for lbl in legend_labels), default=1)
+    max_legend_chars = max((len(strip_citations_for_figure(p)) for p in phases_in_order), default=0)
+    legend_ncol = min(
+        2 if max_legend_chars > 42 else 3,
+        max(1, len(phases_in_order)),
+    )
+    legend_rows = (len(phases_in_order) + legend_ncol - 1) // legend_ncol
+    fig_height = max(
+        4.8,
+        2.1 + 0.42 * len(parsed_tasks) + 0.19 * total_y_lines + 0.25 * legend_rows * max_legend_lines,
+    )
+
+    return {
+        "parsed_tasks": parsed_tasks,
+        "horizon": horizon,
+        "phases_in_order": phases_in_order,
+        "phase_colors": phase_colors,
+        "y_labels": y_labels,
+        "legend_labels": legend_labels,
+        "legend_ncol": legend_ncol,
+        "legend_rows": legend_rows,
+        "fig_height": fig_height,
+    }
+
+
+def generate_gantt_png(
+    gantt_tasks: Iterable[GanttTask | dict[str, Any]],
+    total_months: int,
+    output_path: str | Path,
+) -> Path:
+    """Render a 300-DPI phased horizontal Gantt chart to `figures/gantt_chart.png` with zero truncation."""
+    spec = prepare_gantt_render_spec(gantt_tasks, total_months)
+    parsed_tasks: list[GanttTask] = spec["parsed_tasks"]
+    horizon: int = spec["horizon"]
+    phases_in_order: list[str] = spec["phases_in_order"]
+    phase_colors: dict[str, str] = spec["phase_colors"]
+    y_labels: list[str] = spec["y_labels"]
+    legend_labels: list[str] = spec["legend_labels"]
+    legend_ncol: int = spec["legend_ncol"]
+    legend_rows: int = spec["legend_rows"]
+    fig_height: float = spec["fig_height"]
     n_tasks = len(parsed_tasks)
-    fig_height = max(4.6, 1.9 + 0.68 * n_tasks)
 
     with plt.rc_context(_BASE_RCPARAMS):
-        fig, ax = plt.subplots(figsize=(13.2, fig_height), dpi=300)
+        fig, ax = plt.subplots(figsize=(13.4, fig_height), dpi=300)
         try:
-
             y_positions = list(range(n_tasks))
-            y_labels: list[str] = []
 
             for idx, task in enumerate(parsed_tasks):
                 start = max(1, min(task.start_month, horizon))
@@ -234,11 +304,8 @@ def generate_gantt_png(
                         zorder=4,
                     )
 
-                raw_label = f"[{task.task_id}] {task.task_name} ({task.linked_ro})"
-                y_labels.append(_wrap_block(raw_label, width=38, max_lines=3))
-
             ax.set_yticks(y_positions)
-            ax.set_yticklabels(y_labels, fontsize=9.2, color="#0F172A")
+            ax.set_yticklabels(y_labels, fontsize=9.0, color="#0F172A")
             ax.invert_yaxis()
 
             step = 1 if horizon <= 24 else 2
@@ -275,19 +342,19 @@ def generate_gantt_png(
                     facecolor=phase_colors[p],
                     edgecolor="#0F172A",
                     linewidth=0.6,
-                    label=_wrap_block(p, width=34, max_lines=1),
+                    label=lbl,
                 )
-                for p in phases_in_order
+                for p, lbl in zip(phases_in_order, legend_labels)
             ]
             ax.legend(
                 handles=legend_handles,
                 loc="lower center",
                 bbox_to_anchor=(0.5, 1.02),
-                ncol=min(3, max(1, len(legend_handles))),
+                ncol=legend_ncol,
                 frameon=True,
                 facecolor="#F8FAFC",
                 edgecolor="#CBD5E1",
-                fontsize=8.8,
+                fontsize=8.6,
             )
 
             fig.suptitle(
@@ -295,7 +362,7 @@ def generate_gantt_png(
                 fontsize=12.5,
                 fontweight="bold",
                 color="#0F172A",
-                y=1.02 + (0.05 if len(legend_handles) > 3 else 0.03),
+                y=1.02 + 0.035 * max(1, legend_rows),
             )
 
             out = Path(output_path)
@@ -535,11 +602,10 @@ def generate_milestones_png(
     return out
 
 
-def generate_flowchart_png(
+def prepare_flowchart_render_spec(
     detailed_flowchart_stages: Iterable[FlowchartStage | dict[str, Any]],
-    output_path: str | Path,
-) -> Path:
-    """Render a 300-DPI multi-column architectural research methodology flowchart."""
+) -> list[dict[str, Any]]:
+    """Pre-wrap every flowchart column on whole words with zero truncation & compute dynamic row heights."""
     stages = sorted(
         (
             s if isinstance(s, FlowchartStage) else FlowchartStage.model_validate(s)
@@ -569,20 +635,19 @@ def generate_flowchart_png(
             ),
         ]
 
-    # Pre-wrap every column per stage and compute exact row heights (in inches) for zero clipping
     prepared_rows: list[dict[str, Any]] = []
     for st in stages:
         col1 = (
-            f"STAGE {st.stage_number}  [{_strip_latex_cites_for_figure(st.linked_rqs_ros)}]\n"
-            + _wrap_block(st.phase_title, width=22, max_lines=4)
+            f"STAGE {st.stage_number}  [{strip_citations_for_figure(st.linked_rqs_ros)}]\n"
+            + _wrap_full_text(st.phase_title, width=22)
         )
-        col2 = _wrap_block(st.inputs_and_data, width=31, max_lines=6)
-        col3 = _wrap_block(st.methods_and_models, width=33, max_lines=6)
+        col2 = _wrap_full_text(st.inputs_and_data, width=31)
+        col3 = _wrap_full_text(st.methods_and_models, width=33)
         col4 = (
             "Validation: "
-            + _wrap_block(st.validation_or_robustness, width=29, max_lines=3)
+            + _wrap_full_text(st.validation_or_robustness, width=29)
             + "\nOutput: "
-            + _wrap_block(st.key_outputs, width=31, max_lines=3)
+            + _wrap_full_text(st.key_outputs, width=31)
         )
 
         max_lines = max(
@@ -591,14 +656,24 @@ def generate_flowchart_png(
             col3.count("\n") + 1,
             col4.count("\n") + 1,
         )
-        row_h = max(1.32, 0.44 + 0.21 * max_lines)
+        row_h = max(1.32, 0.46 + 0.215 * max_lines)
         prepared_rows.append(
             {
                 "stage_num": st.stage_number,
                 "cols": (col1, col2, col3, col4),
                 "height": row_h,
+                "max_lines": max_lines,
             }
         )
+    return prepared_rows
+
+
+def generate_flowchart_png(
+    detailed_flowchart_stages: Iterable[FlowchartStage | dict[str, Any]],
+    output_path: str | Path,
+) -> Path:
+    """Render a 300-DPI multi-column architectural research methodology flowchart with zero truncation."""
+    prepared_rows = prepare_flowchart_render_spec(detailed_flowchart_stages)
 
     fig_w = 15.2
     row_gap = 0.52
@@ -773,6 +848,91 @@ def generate_flowchart_png(
     return out
 
 
+EXPLORATORY_PILOT_ARROW_LABEL = "Exploratory Conceptual Linkages / Propositions"
+
+
+def is_exploratory_pilot_study(
+    methodology: Any = None,
+    conceptual_framework: Any = None,
+    alignment_matrix: Any = None,
+) -> bool:
+    """Detect whether the quantitative strand is an exploratory pilot / scale-validation study (`N <= 100`, EFA/Delphi)."""
+    text_chunks: list[str] = []
+
+    if methodology is not None:
+        if isinstance(methodology, dict):
+            text_chunks.extend(str(v or "") for v in methodology.values())
+        elif isinstance(methodology, str):
+            text_chunks.append(methodology)
+        else:
+            for attr in (
+                "overview_and_paradigm",
+                "sampling_and_data_collection",
+                "instruments_variables_or_architecture",
+                "analytical_techniques",
+            ):
+                text_chunks.append(str(getattr(methodology, attr, "") or ""))
+
+    if alignment_matrix:
+        for row in alignment_matrix:
+            if isinstance(row, dict):
+                text_chunks.append(str(row.get("data_source_or_sample") or ""))
+                text_chunks.append(str(row.get("method_and_analysis") or ""))
+            else:
+                text_chunks.append(str(getattr(row, "data_source_or_sample", "") or ""))
+                text_chunks.append(str(getattr(row, "method_and_analysis", "") or ""))
+
+    if conceptual_framework is not None:
+        if isinstance(conceptual_framework, dict):
+            text_chunks.append(str(conceptual_framework.get("theory_justification") or ""))
+            for h in conceptual_framework.get("propositions_or_hypotheses") or []:
+                text_chunks.append(str(h))
+            for c in conceptual_framework.get("core_constructs_or_variables") or []:
+                if isinstance(c, dict):
+                    text_chunks.append(str(c.get("operational_definition_or_indicator") or ""))
+        else:
+            text_chunks.append(str(getattr(conceptual_framework, "theory_justification", "") or ""))
+            for h in getattr(conceptual_framework, "propositions_or_hypotheses", []) or []:
+                text_chunks.append(str(h))
+            for c in getattr(conceptual_framework, "core_constructs_or_variables", []) or []:
+                text_chunks.append(str(getattr(c, "operational_definition_or_indicator", "") or ""))
+
+    combined = " ".join(text_chunks)
+    if not combined.strip():
+        return False
+
+    exploratory_markers = re.compile(
+        r"\b(?:exploratory\s+factor\s+analysis|\bEFA\b|delphi|scale[- ]validation|"
+        r"pilot\s+(?:study|survey|validation|testing|trial|sample)|"
+        r"instrument\s+(?:validation|development|pilot)|\bI-CVI\b|feasibility\s+pilot)\b",
+        re.IGNORECASE,
+    )
+    if not exploratory_markers.search(combined):
+        return False
+
+    sample_sizes: list[int] = []
+    for raw_num in re.findall(r"\b[Nn]\s*=\s*(\d[\d,]*)", combined):
+        try:
+            sample_sizes.append(int(raw_num.replace(",", "")))
+        except ValueError:
+            pass
+    for raw_num in re.findall(r"\bsample\s+(?:size\s+)?of\s+(\d[\d,]*)", combined, flags=re.IGNORECASE):
+        try:
+            sample_sizes.append(int(raw_num.replace(",", "")))
+        except ValueError:
+            pass
+
+    if sample_sizes:
+        return max(sample_sizes) <= 100
+
+    confirmatory_markers = re.compile(
+        r"\b(?:2SLS|difference[- ]in[- ]differences|staggered\s+DiD|panel\s+econometric|"
+        r"covariance[- ]based\s+SEM|\bCB-SEM\b|full\s+hypothesis[- ]testing\s+survey)\b",
+        re.IGNORECASE,
+    )
+    return not bool(confirmatory_markers.search(combined))
+
+
 def generate_all_project_figures(
     *,
     gantt_tasks: Iterable[GanttTask | dict[str, Any]],
@@ -782,6 +942,9 @@ def generate_all_project_figures(
     project_dir: str | Path,
     conceptual_framework: ConceptualFramework | dict[str, Any] | None = None,
     paradigm: Optional[str] = None,
+    methodology: Any = None,
+    alignment_matrix: Any = None,
+    exploratory_pilot: Optional[bool] = None,
 ) -> dict[str, Path]:
     """Generate all 4 publication-grade 300-DPI PNG figures inside `<project_dir>/figures/`."""
     tasks_list = list(gantt_tasks)
@@ -796,6 +959,9 @@ def generate_all_project_figures(
         conceptual_framework,
         paradigm,
         figures_dir / "conceptual_framework.png",
+        methodology=methodology,
+        alignment_matrix=alignment_matrix,
+        exploratory_pilot=exploratory_pilot,
     )
     flowchart_path = generate_flowchart_png(
         stages_list, figures_dir / "research_flowchart.png"
@@ -815,17 +981,15 @@ def generate_all_project_figures(
     }
 
 
-def generate_conceptual_framework_png(
+def prepare_conceptual_framework_render_spec(
     conceptual_framework: ConceptualFramework | dict[str, Any] | None,
-    paradigm: Optional[str],
-    output_path: str | Path,
-) -> Path:
-    """Render a 300-DPI Conceptual & Theoretical Framework diagram (`figures/conceptual_framework.png`).
-
-    Adapts layout by paradigm:
-      - `positivism` / `pragmatism`: Causal/structural diagram (IVs -> Mediators -> DVs + Moderators).
-      - `interpretivism`: Theoretical Lens -> Core Analytic Dimensions -> Situated Phenomenon.
-    """
+    paradigm: Optional[str] = None,
+    *,
+    methodology: Any = None,
+    alignment_matrix: Any = None,
+    exploratory_pilot: Optional[bool] = None,
+) -> dict[str, Any]:
+    """Prepare cleaned construct box texts, column headers, & linkage labels for Figure 1."""
     if conceptual_framework is None:
         cf = ConceptualFramework(
             theory_name="Core Theoretical Framework",
@@ -855,7 +1019,21 @@ def generate_conceptual_framework_png(
         cf = conceptual_framework
 
     norm_paradigm = (paradigm or "positivism").strip().lower()
+    is_pilot = (
+        exploratory_pilot
+        if exploratory_pilot is not None
+        else (
+            norm_paradigm != "interpretivism"
+            and is_exploratory_pilot_study(
+                methodology=methodology,
+                conceptual_framework=cf,
+                alignment_matrix=alignment_matrix,
+            )
+        )
+    )
+
     constructs = list(cf.core_constructs_or_variables)
+    arrow_label: Optional[str] = None
 
     if norm_paradigm == "interpretivism":
         left_group = [
@@ -897,7 +1075,7 @@ def generate_conceptual_framework_png(
         left_group = [
             c
             for c in constructs
-            if any(k in c.role.lower() for k in ("iv", "independent", "exogenous", "input", "predictor"))
+            if any(k in c.role.lower() for k in ("iv", "independent", "exogenous", "input", "predictor", "antecedent"))
         ]
         mod_group = [
             c for c in constructs if "moderat" in c.role.lower()
@@ -905,50 +1083,47 @@ def generate_conceptual_framework_png(
         right_group = [
             c
             for c in constructs
-            if any(k in c.role.lower() for k in ("dv", "dependent", "outcome", "endogenous"))
+            if any(k in c.role.lower() for k in ("dv", "dependent", "outcome", "endogenous", "target"))
         ]
         mid_group = [
             c
             for c in constructs
             if c not in left_group and c not in mod_group and c not in right_group
         ]
-        # Graceful fallback bucketing if custom role names were used
         if not left_group and constructs:
             left_group = [constructs[0]]
         if not right_group and len(constructs) >= 2:
             right_group = [constructs[-1]]
         if not mid_group and len(constructs) >= 3:
             mid_group = [c for c in constructs[1:-1] if c not in mod_group]
-        col_titles = (
-            "INDEPENDENT / EXOGENOUS (IVs)",
-            "MEDIATING MECHANISMS",
-            "DEPENDENT OUTCOMES (DVs)",
-        )
 
-    max_col_items = max(len(left_group), max(1, len(mid_group)), len(right_group), 1)
-    has_moderators = bool(mod_group)
-    hyps = cf.propositions_or_hypotheses[:4]
+        if is_pilot:
+            if mod_group:
+                mid_group = mid_group + mod_group
+                mod_group = []
+            col_titles = (
+                "EXPLORATORY ANTECEDENTS",
+                "CONCEPTUAL DIMENSIONS",
+                "TARGET OUTCOME CONSTRUCTS",
+            )
+            arrow_label = EXPLORATORY_PILOT_ARROW_LABEL
+        else:
+            col_titles = (
+                "INDEPENDENT / EXOGENOUS (IVs)",
+                "MEDIATING MECHANISMS",
+                "DEPENDENT OUTCOMES (DVs)",
+            )
 
-    fig_w = 14.6
+    def _clean_role_badge(raw_role: str) -> str:
+        clean_r = strip_citations_for_figure(raw_role)
+        if is_pilot and any(k in clean_r.lower() for k in ("moderat", "mediat", "iv", "dv")):
+            if "dv" in clean_r.lower() or "outcome" in clean_r.lower():
+                return "Target Construct"
+            if "iv" in clean_r.lower():
+                return "Antecedent Construct"
+            return "Exploratory Dimension"
+        return clean_r
 
-    # Wrap banner title cleanly across 1–3 lines and auto-scale font size so text NEVER clips horizontally
-    raw_banner_title = (
-        f"Conceptual Framework — {_strip_latex_cites_for_figure(cf.theory_name)}  "
-        f"[Paradigm: {norm_paradigm.capitalize()}]"
-    )
-    banner_lines = _wrap_full_lines(raw_banner_title, width=80)
-    if len(banner_lines) == 1:
-        header_fs = 11.4 if len(banner_lines[0]) <= 68 else 10.3
-        banner_h = 0.68
-    elif len(banner_lines) == 2:
-        header_fs = 10.2
-        banner_h = 0.92
-    else:
-        header_fs = 9.2
-        banner_h = 0.44 + 0.24 * len(banner_lines)
-    banner_text = "\n".join(banner_lines)
-
-    # Pre-wrap construct boxes & compute dynamic heights from wrapped line counts (zero mid-word truncation)
     def _prepare_column_specs(
         items: list[ConstructOrDimension],
     ) -> tuple[list[tuple[str, float]], float]:
@@ -957,8 +1132,11 @@ def generate_conceptual_framework_png(
         specs: list[tuple[str, float]] = []
         gap = 0.24
         for item in items:
-            title_lns = _wrap_full_lines(f"{item.name}  [{item.role}]", width=33)
-            def_lns = _wrap_full_lines(item.operational_definition_or_indicator, width=37)
+            clean_name = _strip_definition_brackets(item.name)
+            clean_role = _clean_role_badge(item.role)
+            clean_def = _strip_definition_brackets(item.operational_definition_or_indicator)
+            title_lns = _wrap_full_lines(f"{clean_name}  [{clean_role}]", width=33)
+            def_lns = _wrap_full_lines(clean_def, width=37)
             all_lns = title_lns + def_lns
             req_bh = max(0.92, 0.34 + 0.20 * len(all_lns))
             specs.append(("\n".join(all_lns), req_bh))
@@ -969,25 +1147,107 @@ def generate_conceptual_framework_png(
     mid_specs, mid_h = _prepare_column_specs(mid_group)
     right_specs, right_h = _prepare_column_specs(right_group)
 
+    has_moderators = bool(mod_group) and not is_pilot
     mod_lines: list[str] = []
     mod_h = 0.0
     if has_moderators:
         mod_raw = " | ".join(
-            f"{m.name}: {m.operational_definition_or_indicator}" for m in mod_group[:2]
+            f"{_strip_definition_brackets(m.name)}: {_strip_definition_brackets(m.operational_definition_or_indicator)}"
+            for m in mod_group[:2]
         )
         mod_lines = ["MODERATING CONDITION(S)"] + _wrap_full_lines(mod_raw, width=48)
         mod_h = max(0.84, 0.30 + 0.20 * len(mod_lines))
 
+    raw_hyps = list(cf.propositions_or_hypotheses[:4])
     wrapped_hyps: list[str] = []
     total_hyp_lines = 0
-    for h in hyps:
-        h_lns = _wrap_full_lines(h, width=122)
+    for h in raw_hyps:
+        clean_h = _strip_definition_brackets(h)
+        if is_pilot:
+            clean_h = re.sub(r"^H(\d+)\s*:", r"P\1 (Exploratory):", clean_h)
+        h_lns = _wrap_full_lines(clean_h, width=122)
         wrapped_hyps.append("• " + "\n  ".join(h_lns))
         total_hyp_lines += len(h_lns)
 
+    raw_banner_title = (
+        f"Conceptual Framework — {_strip_definition_brackets(cf.theory_name)}  "
+        f"[Paradigm: {norm_paradigm.capitalize()}]"
+    )
+    banner_lines = _wrap_full_lines(raw_banner_title, width=80)
+
+    return {
+        "cf": cf,
+        "norm_paradigm": norm_paradigm,
+        "is_exploratory_pilot": is_pilot,
+        "arrow_label": arrow_label,
+        "col_titles": col_titles,
+        "banner_lines": banner_lines,
+        "banner_text": "\n".join(banner_lines),
+        "left_specs": left_specs,
+        "left_h": left_h,
+        "mid_specs": mid_specs,
+        "mid_h": mid_h,
+        "right_specs": right_specs,
+        "right_h": right_h,
+        "has_moderators": has_moderators,
+        "mod_lines": mod_lines,
+        "mod_h": mod_h,
+        "wrapped_hyps": wrapped_hyps,
+        "total_hyp_lines": total_hyp_lines,
+    }
+
+
+def generate_conceptual_framework_png(
+    conceptual_framework: ConceptualFramework | dict[str, Any] | None,
+    paradigm: Optional[str],
+    output_path: str | Path,
+    *,
+    methodology: Any = None,
+    alignment_matrix: Any = None,
+    exploratory_pilot: Optional[bool] = None,
+) -> Path:
+    """Render a 300-DPI Conceptual & Theoretical Framework diagram (`figures/conceptual_framework.png`)."""
+    spec = prepare_conceptual_framework_render_spec(
+        conceptual_framework,
+        paradigm,
+        methodology=methodology,
+        alignment_matrix=alignment_matrix,
+        exploratory_pilot=exploratory_pilot,
+    )
+    is_pilot: bool = spec["is_exploratory_pilot"]
+    arrow_label: Optional[str] = spec["arrow_label"]
+    col_titles: tuple[str, str, str] = spec["col_titles"]
+    banner_lines: list[str] = spec["banner_lines"]
+    banner_text: str = spec["banner_text"]
+    left_specs: list[tuple[str, float]] = spec["left_specs"]
+    left_h: float = spec["left_h"]
+    mid_specs: list[tuple[str, float]] = spec["mid_specs"]
+    mid_h: float = spec["mid_h"]
+    right_specs: list[tuple[str, float]] = spec["right_specs"]
+    right_h: float = spec["right_h"]
+    has_moderators: bool = spec["has_moderators"]
+    mod_lines: list[str] = spec["mod_lines"]
+    mod_h: float = spec["mod_h"]
+    wrapped_hyps: list[str] = spec["wrapped_hyps"]
+    total_hyp_lines: int = spec["total_hyp_lines"]
+    hyps = wrapped_hyps
+
+    fig_w = 14.6
+
+    if len(banner_lines) == 1:
+        header_fs = 11.4 if len(banner_lines[0]) <= 68 else 10.3
+        banner_h = 0.68
+    elif len(banner_lines) == 2:
+        header_fs = 10.2
+        banner_h = 0.92
+    else:
+        header_fs = 9.2
+        banner_h = 0.44 + 0.24 * len(banner_lines)
+
     hyp_h = (0.38 + 0.24 * max(1, total_hyp_lines)) if hyps else 0.20
     col_area_h = max(2.8, left_h, mid_h, right_h)
-    mod_band_h = (mod_h + 0.38) if has_moderators else 0.0
+    pilot_band_h = 0.48 if arrow_label else 0.0
+    mod_band_h = (mod_h + 0.38) if has_moderators else pilot_band_h
     body_h = col_area_h + mod_band_h + 0.55
     fig_h = banner_h + 0.85 + body_h + hyp_h
 
@@ -1100,6 +1360,7 @@ def generate_conceptual_framework_png(
             right_coords = _draw_column_boxes(right_specs, col_xs[2], *col_colors[2])
 
             # Directional arrows: Left -> Mid -> Right (or Left -> Right directly if no mediators)
+            arrow_line_style = "--" if is_pilot else "-"
             if mid_coords:
                 for _, lx_r, ly_c, _ in left_coords:
                     for mx_l, _, my_c, _ in mid_coords:
@@ -1109,6 +1370,7 @@ def generate_conceptual_framework_png(
                                 (mx_l - 0.06, my_c),
                                 arrowstyle="-|>,head_length=6.0,head_width=3.8",
                                 color="#1E293B",
+                                linestyle=arrow_line_style,
                                 linewidth=1.4,
                                 zorder=5,
                             )
@@ -1121,6 +1383,7 @@ def generate_conceptual_framework_png(
                                 (rx_l - 0.06, ry_c),
                                 arrowstyle="-|>,head_length=6.0,head_width=3.8",
                                 color="#1E293B",
+                                linestyle=arrow_line_style,
                                 linewidth=1.4,
                                 zorder=5,
                             )
@@ -1134,10 +1397,31 @@ def generate_conceptual_framework_png(
                                 (rx_l - 0.06, ry_c),
                                 arrowstyle="-|>,head_length=6.5,head_width=4.0",
                                 color="#1E293B",
+                                linestyle=arrow_line_style,
                                 linewidth=1.5,
                                 zorder=5,
                             )
                         )
+
+            if arrow_label:
+                ax.text(
+                    fig_w / 2.0,
+                    area_top + 0.22,
+                    f"Arrows: {arrow_label}",
+                    ha="center",
+                    va="center",
+                    fontsize=8.5,
+                    fontweight="bold",
+                    color="#1E3A8A",
+                    bbox=dict(
+                        boxstyle="round,pad=0.28,rounding_size=0.12",
+                        facecolor="#EFF6FF",
+                        edgecolor="#2E75B6",
+                        linestyle="--",
+                        linewidth=1.1,
+                    ),
+                    zorder=6,
+                )
 
             # Moderator boxes at upper center with dashed moderating arrows onto causal paths
             if has_moderators:
@@ -1237,10 +1521,10 @@ def generate_manuscript_findings_png(
 
     prepared_rows: list[dict[str, Any]] = []
     for f in findings:
-        c1 = f"{f.finding_id}\n[{_strip_latex_cites_for_figure(f.linked_rq_ro)}]"
-        c2 = _wrap_block(f.hypothesis_or_focus, width=32, max_lines=5)
-        c3 = _wrap_block(f.primary_result, width=36, max_lines=5)
-        c4 = _wrap_block(f.validation_and_robustness, width=32, max_lines=5)
+        c1 = f"{f.finding_id}\n[{strip_citations_for_figure(f.linked_rq_ro)}]"
+        c2 = _wrap_full_text(f.hypothesis_or_focus, width=32)
+        c3 = _wrap_full_text(f.primary_result, width=36)
+        c4 = _wrap_full_text(f.validation_and_robustness, width=32)
 
         max_lines = max(
             c1.count("\n") + 1,
