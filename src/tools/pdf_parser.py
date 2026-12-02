@@ -26,8 +26,10 @@ def _clean_page_text(raw_text: str) -> str:
 def extract_text_from_pdf(
     pdf_path: str | Path,
     include_page_markers: bool = True,
+    *,
+    layout_markdown: bool = False,
 ) -> str:
-    """Extract clean, normalized text from a grant call PDF using PyMuPDF.
+    """Extract clean, normalized text (or layout-aware Markdown via `pymupdf4llm`) from a PDF.
 
     Always closes the underlying `fitz.Document` inside a `finally:` block so
     shared-RAM cloud containers never leak C-level PDF buffers.
@@ -48,15 +50,37 @@ def extract_text_from_pdf(
         if doc.is_encrypted and not doc.authenticate(""):
             raise ValueError(f"PDF '{path}' is password-protected and cannot be read.")
 
-        for index, page in enumerate(doc, start=1):
-            raw_page = page.get_text("text", sort=True)
-            cleaned_page = _clean_page_text(raw_page)
-            if not cleaned_page:
-                continue
-            if include_page_markers:
-                pages_output.append(f"--- Page {index} ---\n{cleaned_page}")
-            else:
-                pages_output.append(cleaned_page)
+        if layout_markdown and isinstance(doc, fitz.Document):
+            try:
+                import pymupdf4llm
+
+                chunks = pymupdf4llm.to_markdown(
+                    doc,
+                    page_chunks=True,
+                    show_progress=False,
+                )
+                for index, chunk in enumerate(chunks, start=1):
+                    raw_md = str(chunk.get("text") or "") if isinstance(chunk, dict) else str(chunk)
+                    cleaned_page = _clean_page_text(raw_md)
+                    if not cleaned_page:
+                        continue
+                    if include_page_markers:
+                        pages_output.append(f"--- Page {index} ---\n{cleaned_page}")
+                    else:
+                        pages_output.append(cleaned_page)
+            except Exception:
+                pages_output = []
+
+        if not pages_output:
+            for index, page in enumerate(doc, start=1):
+                raw_page = page.get_text("text", sort=True)
+                cleaned_page = _clean_page_text(raw_page)
+                if not cleaned_page:
+                    continue
+                if include_page_markers:
+                    pages_output.append(f"--- Page {index} ---\n{cleaned_page}")
+                else:
+                    pages_output.append(cleaned_page)
     finally:
         doc.close()
 
@@ -66,3 +90,15 @@ def extract_text_from_pdf(
         )
 
     return "\n\n".join(pages_output)
+
+
+def extract_markdown_from_pdf(
+    pdf_path: str | Path,
+    include_page_markers: bool = True,
+) -> str:
+    """Extract layout-aware Markdown (preserving multi-column reading order & tables) via `pymupdf4llm`."""
+    return extract_text_from_pdf(
+        pdf_path,
+        include_page_markers=include_page_markers,
+        layout_markdown=True,
+    )

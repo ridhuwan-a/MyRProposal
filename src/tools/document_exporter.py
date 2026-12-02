@@ -107,12 +107,80 @@ def _clean_bib_field(val: str) -> str:
     return re.sub(r"\s+", " ", out).strip()
 
 
+def _format_pybtex_person(person: Any) -> str:
+    """Format a `pybtex.database.Person` into clean `First [Middle] Last` (or `Last, First`) without run-together names."""
+    try:
+        import latexcodec  # noqa: F401
+    except Exception:
+        pass
+
+    first_parts = [p for p in getattr(person, "first_names", []) if p]
+    middle_parts = [p for p in getattr(person, "middle_names", []) if p]
+    prelast_parts = [p for p in getattr(person, "prelast_names", []) if p]
+    last_parts = [p for p in getattr(person, "last_names", []) if p]
+    lineage_parts = [p for p in getattr(person, "lineage_names", []) if p]
+
+    given = " ".join(first_parts + middle_parts).strip()
+    family = " ".join(prelast_parts + last_parts + lineage_parts).strip()
+    full = " ".join(p for p in (given, family) if p).strip()
+    return _decode_latex_text(full)
+
+
+def _decode_latex_text(raw_val: str) -> str:
+    """Decode LaTeX diacritics (e.g. `{\\'a}`, `{\\\"o}`) to clean Unicode using `latexcodec` when available."""
+    if not raw_val:
+        return ""
+    decoded = raw_val
+    try:
+        import codecs
+        import latexcodec  # noqa: F401
+
+        decoded = codecs.decode(raw_val, "ulatex+utf8")
+    except Exception:
+        decoded = raw_val
+    return _clean_bib_field(decoded)
+
+
 def parse_bibtex_file(bib_path: Path) -> dict[str, BibEntry]:
-    """Parse a `.bib` file into `{bibtex_key: BibEntry}`."""
+    """Parse a `.bib` file into `{bibtex_key: BibEntry}` using `pybtex` (with regex fallback)."""
     if not bib_path.exists():
         return {}
     raw = bib_path.read_text(encoding="utf-8")
     entries: dict[str, BibEntry] = {}
+
+    try:
+        from pybtex.database.input import bibtex as pybtex_bibtex
+
+        parser = pybtex_bibtex.Parser()
+        bib_data = parser.parse_string(raw)
+        for key, entry in bib_data.entries.items():
+            fields = {k.lower(): _decode_latex_text(str(v)) for k, v in entry.fields.items()}
+            persons = entry.persons.get("author") or entry.persons.get("editor") or []
+            authors = [_format_pybtex_person(p) for p in persons]
+            authors = [a for a in authors if a]
+            if not authors and fields.get("author"):
+                authors = [a.strip() for a in re.split(r"\s+and\s+", fields["author"]) if a.strip()]
+            venue = (
+                fields.get("journal")
+                or fields.get("booktitle")
+                or fields.get("institution")
+                or fields.get("publisher")
+                or ""
+            )
+            entries[key] = BibEntry(
+                key=key,
+                entry_type=entry.type.lower(),
+                authors=authors,
+                year=fields.get("year", "n.d.") or "n.d.",
+                title=fields.get("title", key) or key,
+                venue=venue,
+                doi=fields.get("doi", ""),
+                url=fields.get("url", ""),
+            )
+        if entries:
+            return entries
+    except Exception:
+        entries = {}
 
     pattern = re.compile(
         r"@([A-Za-z]+)\s*\{\s*([^,\s]+)\s*,(.*?)\n\}",
@@ -127,28 +195,28 @@ def parse_bibtex_file(bib_path: Path) -> dict[str, BibEntry]:
         etype = m.group(1).lower()
         key = m.group(2).strip()
         body = m.group(3)
-        fields: dict[str, str] = {}
+        fields_fb: dict[str, str] = {}
         for fm in field_pat.finditer(body):
-            fields[fm.group(1).lower()] = _clean_bib_field(fm.group(2))
+            fields_fb[fm.group(1).lower()] = _decode_latex_text(fm.group(2))
 
-        raw_authors = fields.get("author", "")
+        raw_authors = fields_fb.get("author", "")
         authors = [a.strip() for a in re.split(r"\s+and\s+", raw_authors) if a.strip()]
         venue = (
-            fields.get("journal")
-            or fields.get("booktitle")
-            or fields.get("institution")
-            or fields.get("publisher")
+            fields_fb.get("journal")
+            or fields_fb.get("booktitle")
+            or fields_fb.get("institution")
+            or fields_fb.get("publisher")
             or ""
         )
         entries[key] = BibEntry(
             key=key,
             entry_type=etype,
             authors=authors,
-            year=fields.get("year", "n.d."),
-            title=fields.get("title", key),
+            year=fields_fb.get("year", "n.d."),
+            title=fields_fb.get("title", key),
             venue=venue,
-            doi=fields.get("doi", ""),
-            url=fields.get("url", ""),
+            doi=fields_fb.get("doi", ""),
+            url=fields_fb.get("url", ""),
         )
     return entries
 

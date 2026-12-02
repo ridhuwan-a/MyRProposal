@@ -232,14 +232,19 @@ def normalize_title_for_matching(title: str) -> str:
 
 
 def compute_title_similarity(title_a: str, title_b: str) -> float:
-    """Compute normalized sequence similarity [0.0, 1.0] between two academic paper titles."""
+    """Compute normalized sequence/token-sort similarity [0.0, 1.0] between two paper titles via `rapidfuzz`."""
     norm_a = normalize_title_for_matching(title_a)
     norm_b = normalize_title_for_matching(title_b)
     if not norm_a or not norm_b:
         return 0.0
     if norm_a == norm_b:
         return 1.0
-    return difflib.SequenceMatcher(None, norm_a, norm_b).ratio()
+    try:
+        from rapidfuzz import fuzz
+
+        return max(fuzz.ratio(norm_a, norm_b), fuzz.token_sort_ratio(norm_a, norm_b)) / 100.0
+    except Exception:
+        return difflib.SequenceMatcher(None, norm_a, norm_b).ratio()
 
 
 def verify_and_enrich_doi(

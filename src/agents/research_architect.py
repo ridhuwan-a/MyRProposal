@@ -31,6 +31,7 @@ from src.state import (
     ResearchQuestion,
 )
 from src.tools.figure_generator import generate_all_project_figures, parse_total_months
+from src.tools.power_analysis import compute_design_power_benchmark
 from src.tools.reference_ingestor import format_seed_references_for_prompt
 
 RESEARCH_ARCHITECT_SYSTEM_PROMPT = """You are Agent 3 (Research Architect) in an academic grant & publication multi-agent system.
@@ -1291,6 +1292,12 @@ def _build_architect_prompt(
     )
     allowed_keys_str = ", ".join(sorted(valid_bib_keys)) or "None"
 
+    power_bench = compute_design_power_benchmark(
+        paradigm=ctx.get("paradigm"),
+        num_constructs=4,
+        methodology_text=f"{idea.core_concept} {ctx.get('known_datasets_or_sample') or ''}",
+    )
+
     blocks = [
         f"GRANT TITLE: {rubric.grant_title} ({rubric.funding_agency})",
         f"PROJECT DURATION: {duration} | BUDGET CEILING: {ceiling_str}",
@@ -1298,6 +1305,13 @@ def _build_architect_prompt(
         f"REQUESTED_PARADIGM: {ctx.get('paradigm') or 'None (auto-recommend the strongest paradigm with explicit justification)'}",
         f"THEORETICAL_LENS: {ctx.get('theoretical_lens') or 'None (propose & justify the strongest scholarly theory)'}",
         f"KNOWN_DATASETS_OR_SAMPLE: {ctx.get('known_datasets_or_sample') or 'Design realistic accessible datasets/sampling frame'}",
+        *(
+            [
+                f"DETERMINISTIC POWER BENCHMARK (statsmodels): {power_bench['methodological_summary']}"
+            ]
+            if power_bench
+            else []
+        ),
         f"EVALUATION RUBRIC:\n{criteria or '- Scientific merit, novelty, and impact'}",
         "",
         f"SELECTED IDEA ({idea.idea_id}): {idea.title}",

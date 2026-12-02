@@ -607,3 +607,92 @@ def test_malaysian_grant_ip_terminology_timeline_ordering_and_vot29000_apc_audit
         audit_malaysian_grant_and_timeline_compliance(compliant_md, compliant_design, rubric)
         == []
     )
+
+
+def test_pybtex_rapidfuzz_pymupdf4llm_and_statsmodels_power_integration(
+    tmp_path: Path,
+) -> None:
+    """Verify pybtex BibTeX AST parsing, rapidfuzz matching, pymupdf4llm PDF extraction, and statsmodels power."""
+    import pymupdf as fitz
+
+    from src.tools.document_exporter import parse_bibtex_file
+    from src.tools.pdf_parser import extract_markdown_from_pdf
+    from src.tools.power_analysis import (
+        compute_design_power_benchmark,
+        compute_sample_size_and_power,
+    )
+
+    # 1. pybtex: handles LaTeX diacritics and comma-formatted author names cleanly
+    bib_file = tmp_path / "refs.bib"
+    bib_file.write_text(
+        "@article{ko2024work,\n"
+        "  author = {Ko, Chang-Ryong and M{\\\"u}ller, S{\\'o}nia},\n"
+        "  title = {{Graduate Work-Readiness in {ASEAN} Polytechnics}},\n"
+        "  journal = {Journal of Higher Education Policy},\n"
+        "  year = {2024},\n"
+        "  doi = {10.1000/jhep.2024.01}\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    parsed_bib = parse_bibtex_file(bib_file)
+    assert "ko2024work" in parsed_bib
+    entry = parsed_bib["ko2024work"]
+    assert entry.authors == ["Chang-Ryong Ko", "Sónia Müller"]
+    assert entry.inline_label() == "Ko & Müller, 2024"
+    assert "Graduate Work-Readiness in ASEAN Polytechnics" in entry.title
+
+    # 2. rapidfuzz: handles word reordering while rejecting unrelated titles
+    assert (
+        compute_title_similarity(
+            "Signaling in Equity Crowdfunding",
+            "Equity Crowdfunding: Signaling",
+        )
+        >= 0.85
+    )
+    assert (
+        compute_title_similarity(
+            "Signaling in Equity Crowdfunding",
+            "Agricultural Cocoa Supply Chains in Rural Uganda",
+        )
+        < 0.50
+    )
+
+    # 3. pymupdf4llm: extracts clean Markdown/text from a PDF
+    pdf_path = tmp_path / "layout_sample.pdf"
+    doc = fitz.open()
+    page = doc.new_page()
+    page.insert_text(
+        (72, 72),
+        "GRANT EVALUATION RUBRIC\n"
+        "Scientific Novelty: 40%\n"
+        "Methodological Rigor: 35%\n"
+        "Socio-Economic Impact: 25%\n",
+    )
+    doc.save(pdf_path)
+    doc.close()
+
+    extracted = extract_markdown_from_pdf(pdf_path, include_page_markers=True)
+    assert "--- Page 1 ---" in extracted
+    assert "Scientific Novelty" in extracted
+    assert "40%" in extracted
+
+    # 4. statsmodels: deterministic a priori power & sample size calculations
+    reg_res = compute_sample_size_and_power(
+        test_type="regression", effect_size=0.15, alpha=0.05, power=0.80, num_predictors=4
+    )
+    assert 70 <= reg_res["minimum_n"] <= 100
+    assert "statsmodels" in reg_res["methodological_summary"]
+
+    t_res = compute_sample_size_and_power(
+        test_type="t_test", effect_size=0.50, alpha=0.05, power=0.80
+    )
+    assert t_res["n_per_group"] == 64
+    assert t_res["minimum_n"] == 128
+
+    anova_res = compute_sample_size_and_power(
+        test_type="anova", effect_size=0.25, alpha=0.05, power=0.80, num_groups=3
+    )
+    assert anova_res["minimum_n"] >= 150
+
+    assert compute_design_power_benchmark(paradigm="interpretivism") is None
+    assert compute_design_power_benchmark(paradigm="positivism", num_constructs=4) is not None
