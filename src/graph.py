@@ -751,6 +751,17 @@ def _route_after_revision_round(
 ) -> Literal["review_committee", "hitl_approve_final_proposal"]:
     if state.get("review_loop_complete"):
         return "hitl_approve_final_proposal"
+    history = state.get("review_history") or []
+    round_num = int(state.get("review_round") or 1)
+    if round_num >= 3 and state.get("proposal_final_md"):
+        return "hitl_approve_final_proposal"
+    if history:
+        latest = history[-1]
+        latest_score = float(latest.get("overall_weighted_score") or 0.0)
+        rem_fixes = list(latest.get("required_fixes") or [])
+        rem_flags = list(latest.get("citation_audit_flags") or [])
+        if latest_score >= 90.0 and len(rem_fixes) == 0 and len(rem_flags) == 0:
+            return "hitl_approve_final_proposal"
     return "review_committee"
 
 
@@ -932,6 +943,7 @@ def build_graph(
     db_path: Optional[str | Path] = None,
     llm: Optional[Any] = None,
     search_fn: Optional[Callable[[list[str], int], list[PaperRecord]]] = None,
+    citation_search_fn: Optional[Callable[[str, int], list[PaperRecord]]] = None,
     max_phase: int = 3,
     stop_after_phase1: bool = False,
     compile_pdf: bool = True,
@@ -1067,7 +1079,9 @@ def build_graph(
     )
     builder.add_node(
         "revise_proposal",
-        lambda state: revise_proposal_node(state, llm=llm),
+        lambda state: revise_proposal_node(
+            state, llm=llm, citation_search_fn=citation_search_fn
+        ),
     )
     builder.add_node("hitl_approve_final_proposal", hitl_approve_final_proposal_node)
     builder.add_node(
@@ -1160,6 +1174,7 @@ def open_graph(
     db_path: Optional[str | Path] = None,
     llm: Optional[Any] = None,
     search_fn: Optional[Callable[[list[str], int], list[PaperRecord]]] = None,
+    citation_search_fn: Optional[Callable[[str, int], list[PaperRecord]]] = None,
     max_phase: int = 3,
     stop_after_phase1: bool = False,
     compile_pdf: bool = True,
@@ -1174,6 +1189,7 @@ def open_graph(
             checkpointer=saver,
             llm=llm,
             search_fn=search_fn,
+            citation_search_fn=citation_search_fn,
             max_phase=max_phase,
             stop_after_phase1=stop_after_phase1,
             compile_pdf=compile_pdf,

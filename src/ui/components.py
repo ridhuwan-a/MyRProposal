@@ -1050,6 +1050,41 @@ def render_phase3_review_analytics(info: ProjectInspection) -> None:
 
     render_score_progression_chart(history)
 
+    mid_citations = list(info.state_values.get("mid_review_citations_added") or [])
+    if not mid_citations and (info.project_dir / "mid_review_citations.json").exists():
+        try:
+            mid_citations = json.loads(
+                (info.project_dir / "mid_review_citations.json").read_text(encoding="utf-8")
+            )
+        except Exception:
+            mid_citations = []
+
+    if mid_citations:
+        with st.expander(
+            f"🔎 Mid-Review Verified Sources Added ({len(mid_citations)})",
+            expanded=True,
+        ):
+            for idx, item in enumerate(mid_citations, start=1):
+                r_n = item.get("round_number", "?")
+                b_key = item.get("bibtex_key", "")
+                title = item.get("title", "")
+                yr = item.get("year") or "n.d."
+                src = item.get("source_api", "scholarly_api")
+                claim = item.get("triggered_by_claim", "")
+                doi_raw = str(item.get("doi") or "").strip()
+                doi_link = (
+                    f"https://doi.org/{doi_raw}"
+                    if doi_raw and not doi_raw.startswith("http")
+                    else doi_raw
+                )
+                doi_md = f" • [DOI ↗]({doi_link})" if doi_link else ""
+                st.markdown(
+                    f"{idx}. **Round {r_n}** (`\\cite{{{b_key}}}` — *{src}*, {yr}): "
+                    f"**{title}**{doi_md}  \n"
+                    f"   <span style='color:#475569;font-size:0.86rem;'>Triggered by: {claim}</span>",
+                    unsafe_allow_html=True,
+                )
+
     round_tabs = st.tabs([f"Round {item.get('round_number')} Critiques" for item in history])
     for r_tab, item in zip(round_tabs, history):
         with r_tab:

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
@@ -17,14 +17,22 @@ from src.agents.research_architect import (
 )
 from src.config import get_llm, get_project_workspace
 from src.state import (
+    CitationAuditFlag,
     CriterionScore,
     GrantRubric,
     GraphState,
+    PaperRecord,
     ProposalRevisionOutput,
     ResearchDesign,
     ReviewPanelLLMOutput,
     ReviewRoundResult,
 )
+from src.tools.literature_search import (
+    _normalize_title_key,
+    search_literature,
+)
+from src.tools.llm_limiter import respect_llm_rate_limit
+from src.tools.semantic_scholar import normalize_doi, rewrite_bibtex_key
 
 REVIEW_COMMITTEE_SYSTEM_PROMPT = """You are Agent 5 (3-Member Academic Grant Review Committee) evaluating a research grant proposal in Round {round_num} of 3.
 Simulate three rigorous, independent panel members auditing `CURRENT_PROPOSAL_MD` across four mandatory scholarly quality pillars:
@@ -39,16 +47,21 @@ Simulate three rigorous, independent panel members auditing `CURRENT_PROPOSAL_MD
 
 Scoring & Verdict Rules:
 - Score every criterion from the `GRANT_RUBRIC` on a `0` to `100` scale with concrete justification.
-- Provide surgical `required_fixes` that the Reviser can immediately implement without fabricating unverified citations."""
+- Provide surgical `required_fixes` that the Reviser can immediately implement without fabricating unverified citations.
+- Populate `citation_audit_flags` whenever you detect a `missing_citation`, `misattributed_source`, or `outdated_evidence` claim, supplying a crisp 4–7 word `suggested_search_query` so the Reviser can run a bounded lookup.
+- If the proposal achieves `>= 90/100` with zero remaining issues, leave `required_fixes` and `citation_audit_flags` empty (`[]`)."""
 
 
 REVISE_PROPOSAL_SYSTEM_PROMPT = """You are the Principal Investigator Reviser in Agent 5 (Round {round_num} of 3).
-Revise `CURRENT_PROPOSAL_MD` to thoroughly resolve EVERY item in `REQUIRED_FIXES` and the 3 reviewer critiques:
+Revise `CURRENT_PROPOSAL_MD` to thoroughly resolve EVERY item in `REQUIRED_FIXES`, `CITATION_AUDIT_FLAGS`, and the 3 reviewer critiques:
 1. Strengthen policy/statistical problem urgency, theoretical construct precision, paradigm-methodology coherence (for `interpretivism` / Reflexive Thematic Analysis: NEVER use Cohen's kappa or positivist inter-coder reliability; use reflexive journaling, peer debriefing, thick description, member checking, and audit trails), and itemized budget/KPI realism (preserving `Vot` codes cleanly without duplicate text).
 2. STRICT ACADEMIC PROSE GUARDRAIL: NEVER use AI clichés (`delve`, `groundbreaking`, `paradigm-shifting`, `holistic`, `tapestry`, `testament to`, `shed light on`).
 3. Preserve full proposal structure (`# Title`, numbered `## 1` through `## 8` sections, subheadings `### 2.1`, `### 5.1`, `### 6.1`, `### 6.2`, `### 8.1`, tables, PNG figure links in their exact subheadings, and fenced ```mermaid diagrams). Do NOT add a raw `## 9. Verified References Cited` debug section.
-4. STRICT CITATION RELEVANCE & GUARDRAIL: Cite ONLY `\\cite{{key}}` entries listed in `ALLOWED_BIBTEX_KEYS` (`references.bib`), matching each citation strictly to its title, year, and 1-sentence abstract summary in `ANNOTATED_VERIFIED_REFERENCES`. NEVER misattribute unrelated papers to local statistics.
-5. Provide a concise `revision_changelog` explaining how each required fix was addressed."""
+4. STRICT CITATION RELEVANCE & SURGICAL REPLACEMENT GUARDRAIL:
+   - Cite ONLY `\\cite{{key}}` entries listed in `ALLOWED_BIBTEX_KEYS` (`references.bib`), matching each citation strictly to its title, year, and 1-sentence abstract takeaway in `ANNOTATED_VERIFIED_REFERENCES`.
+   - Replace every flagged `misattributed_source`, `missing_citation`, or `outdated_evidence` using the newly retrieved verified keys (or remove the unsupported statistical claim if no credible source was found — NEVER force an unrelated paper).
+   - Preserve all other valid `\\cite{{key}}` citations intact.
+5. Provide a concise `revision_changelog` explaining how each required fix and citation audit flag was addressed."""
 
 
 POLISH_PROPOSAL_SYSTEM_PROMPT = """You are the Principal Investigator applying final Human-in-the-Loop polish instructions to `proposal_final.md` before export.
@@ -117,8 +130,20 @@ def format_review_round_markdown(result: ReviewRoundResult) -> str:
         lines.append(f"- {item}")
 
     lines.extend(["", "## 5. Required Actionable Fixes"])
-    for idx, fix in enumerate(result.required_fixes, start=1):
-        lines.append(f"{idx}. {fix}")
+    if result.required_fixes:
+        for idx, fix in enumerate(result.required_fixes, start=1):
+            lines.append(f"{idx}. {fix}")
+    else:
+        lines.append("- None (0 remaining required fixes).")
+
+    if result.citation_audit_flags:
+        lines.extend(["", "## 5b. Citation Audit Flags"])
+        for idx, flag in enumerate(result.citation_audit_flags, start=1):
+            cur_key = f"`{flag.current_cited_key}`" if flag.current_cited_key else "None"
+            lines.append(
+                f"{idx}. **[{flag.issue_type}]** {flag.claim_or_location} "
+                f"(Current: {cur_key} | Query: `{flag.suggested_search_query}`)"
+            )
 
     if result.revision_changelog:
         lines.extend(["", "## 6. Applied Revision Changelog"])
@@ -128,8 +153,16 @@ def format_review_round_markdown(result: ReviewRoundResult) -> str:
     return "\n".join(lines).strip() + "\n"
 
 
+def _is_early_stop_round(item: dict[str, Any]) -> bool:
+    r_num = int(item.get("round_number", 0))
+    score = float(item.get("overall_weighted_score", 0.0))
+    fixes = list(item.get("required_fixes") or [])
+    flags = list(item.get("citation_audit_flags") or [])
+    return r_num < 3 and score >= 90.0 and len(fixes) == 0 and len(flags) == 0
+
+
 def format_review_scorecard_markdown(review_history: list[dict[str, Any]]) -> str:
-    """Render `review_scorecard.md` summarizing score progression across Rounds 1 -> 2 -> 3."""
+    """Render `review_scorecard.md` summarizing score progression across Rounds 1 -> 2 -> 3 (or early stop)."""
     lines: list[str] = [
         "# 3-Round Grant Review Committee Scorecard",
         "",
@@ -140,20 +173,32 @@ def format_review_scorecard_markdown(review_history: list[dict[str, Any]]) -> st
     ]
 
     prev_score: Optional[float] = None
-    for item in review_history:
+    early_stop_msg: Optional[str] = None
+    for idx_pos, item in enumerate(review_history):
         r_num = int(item.get("round_number", 0))
         score = float(item.get("overall_weighted_score", 0.0))
         verdict = item.get("panel_verdict", "N/A")
         delta_str = "—" if prev_score is None else f"{score - prev_score:+.2f}"
         prev_score = score
-        draft_file = (
-            "proposal_v2.md"
-            if r_num == 1
-            else ("proposal_v3.md" if r_num == 2 else "proposal_final.md")
-        )
+        is_last = idx_pos == len(review_history) - 1
+        if is_last and _is_early_stop_round(item):
+            early_stop_msg = (
+                f"Early stopping triggered at Round {r_num} — proposal achieved "
+                f"{score:.2f}/100 (>= 90/100) with zero remaining fixes."
+            )
+            draft_file = "proposal_final.md"
+        else:
+            draft_file = (
+                "proposal_v2.md"
+                if r_num == 1
+                else ("proposal_v3.md" if r_num == 2 else "proposal_final.md")
+            )
         lines.append(
             f"| **Round {r_num}** | **{score:.2f}** | `{delta_str}` | {verdict} | `{draft_file}` |"
         )
+
+    if early_stop_msg:
+        lines.extend(["", f"> **Adaptive Early Stopping:** {early_stop_msg}"])
 
     for item in review_history:
         r_num = int(item.get("round_number", 0))
@@ -291,6 +336,7 @@ def init_review_loop_node(state: GraphState) -> dict[str, Any]:
         "review_round": 1,
         "review_loop_complete": False,
         "review_history": [],
+        "mid_review_citations_added": [],
         "final_approved": False,
         "current_stage": "review_loop",
     }
@@ -356,6 +402,7 @@ def review_committee_node(
     )
 
     model = llm or get_llm()
+    respect_llm_rate_limit(model)
     reviewer_llm = model.with_structured_output(ReviewPanelLLMOutput)
     panel_draft: ReviewPanelLLMOutput = reviewer_llm.invoke(
         [
@@ -376,6 +423,7 @@ def review_committee_node(
         methodologist_critique=panel_draft.methodologist_critique,
         grant_officer_critique=panel_draft.grant_officer_critique,
         required_fixes=panel_draft.required_fixes,
+        citation_audit_flags=list(panel_draft.citation_audit_flags or []),
         revision_changelog=[],
     )
 
@@ -396,12 +444,163 @@ def review_committee_node(
     }
 
 
+def _run_bounded_surgical_citation_lookup(
+    *,
+    project_dir: Path,
+    round_num: int,
+    audit_flags: list[dict[str, Any]],
+    valid_bib_keys: set[str],
+    citation_search_fn: Optional[Callable[[str, int], list[PaperRecord]]] = None,
+    max_queries: int = 2,
+) -> tuple[set[str], list[dict[str, Any]], list[str]]:
+    """Run at most `max_queries` (2) targeted searches for flagged citations and persist new verified papers."""
+    if not audit_flags:
+        return valid_bib_keys, [], []
+
+    active_search = citation_search_fn or (
+        lambda q, lim: search_literature(q, limit=lim, include_arxiv=False, verify_dois=True)
+    )
+
+    # Load existing papers_raw.json to deduplicate by normalized DOI and title
+    papers_raw_path = project_dir / "papers_raw.json"
+    existing_papers: list[PaperRecord] = []
+    source_stats_meta: Optional[dict[str, Any]] = None
+    if papers_raw_path.exists():
+        try:
+            loaded = json.loads(papers_raw_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                source_stats_meta = loaded.get("source_stats")
+                existing_papers = [
+                    PaperRecord.model_validate(p) for p in (loaded.get("papers") or [])
+                ]
+            elif isinstance(loaded, list):
+                existing_papers = [PaperRecord.model_validate(p) for p in loaded]
+        except Exception:
+            existing_papers = []
+
+    seen_dois: set[str] = set()
+    seen_titles: set[str] = set()
+    for p in existing_papers:
+        nd = normalize_doi(p.doi)
+        if nd:
+            seen_dois.add(nd.lower())
+        nt = _normalize_title_key(p.title)
+        if nt:
+            seen_titles.add(nt)
+
+    bib_file = project_dir / "references.bib"
+    existing_bib_text = bib_file.read_text(encoding="utf-8") if bib_file.exists() else ""
+    if existing_bib_text:
+        for block in re.split(r"(?=^\s*@[A-Za-z]+\s*\{)", existing_bib_text, flags=re.MULTILINE):
+            m_doi = re.search(r"doi\s*=\s*[\{\"]([^\}\"\n]+)[\}\"]", block, flags=re.I)
+            if m_doi:
+                nd = normalize_doi(m_doi.group(1))
+                if nd:
+                    seen_dois.add(nd.lower())
+            m_title = re.search(r"title\s*=\s*\{+([^}\n]+)\}+", block, flags=re.I)
+            if m_title:
+                nt = _normalize_title_key(m_title.group(1))
+                if nt:
+                    seen_titles.add(nt)
+
+    updated_keys = set(valid_bib_keys)
+    new_papers: list[PaperRecord] = []
+    added_records: list[dict[str, Any]] = []
+    changelog_notes: list[str] = []
+
+    for flag in audit_flags[:max_queries]:
+        query = str(flag.get("suggested_search_query") or "").strip()
+        if not query:
+            continue
+        claim_loc = str(flag.get("claim_or_location") or "").strip()
+        try:
+            hits = list(active_search(query, 5) or [])
+        except Exception:
+            hits = []
+
+        for p in hits:
+            nd = normalize_doi(p.doi)
+            nt = _normalize_title_key(p.title)
+            if not nt or (nd and nd.lower() in seen_dois) or nt in seen_titles:
+                continue
+
+            base_key = p.bibtex_key or "refndpaper"
+            final_key = base_key
+            suffix_idx = 0
+            while final_key in updated_keys:
+                suffix_idx += 1
+                suffix = (
+                    chr(ord("a") + suffix_idx - 1) if suffix_idx <= 26 else str(suffix_idx)
+                )
+                final_key = f"{base_key}{suffix}"
+
+            updated_keys.add(final_key)
+            if nd:
+                seen_dois.add(nd.lower())
+            seen_titles.add(nt)
+
+            updated_bib = (
+                rewrite_bibtex_key(p.bibtex, final_key)
+                if p.bibtex and final_key != p.bibtex_key
+                else p.bibtex
+            )
+            clean_paper = p.model_copy(
+                update={
+                    "doi": nd,
+                    "bibtex_key": final_key,
+                    "bibtex": updated_bib,
+                }
+            )
+            new_papers.append(clean_paper)
+            added_records.append(
+                {
+                    "round_number": round_num,
+                    "triggered_by_claim": claim_loc,
+                    "bibtex_key": final_key,
+                    "title": clean_paper.title,
+                    "year": clean_paper.year,
+                    "source_api": clean_paper.source_api,
+                    "doi": nd,
+                }
+            )
+            changelog_notes.append(
+                f"Surgical lookup ({query}) added verified source \\cite{{{final_key}}} "
+                f"for '{claim_loc[:70]}'."
+            )
+
+    if new_papers:
+        merged_papers = existing_papers + new_papers
+        payload: Any = (
+            {
+                "source_stats": source_stats_meta,
+                "papers": [p.model_dump() for p in merged_papers],
+            }
+            if source_stats_meta is not None
+            else [p.model_dump() for p in merged_papers]
+        )
+        papers_raw_path.write_text(
+            json.dumps(payload, indent=2, ensure_ascii=False),
+            encoding="utf-8",
+        )
+        new_bib_blocks = "\n\n".join(p.bibtex.strip() for p in new_papers if p.bibtex.strip())
+        if new_bib_blocks:
+            combined_bib = (
+                (existing_bib_text.rstrip() + "\n\n" if existing_bib_text.strip() else "")
+                + new_bib_blocks
+                + "\n"
+            )
+            bib_file.write_text(combined_bib, encoding="utf-8")
+
+    return updated_keys, added_records, changelog_notes
+
+
 def revise_proposal_node(
     state: GraphState,
     *,
     llm: Optional[Any] = None,
+    citation_search_fn: Optional[Callable[[str, int], list[PaperRecord]]] = None,
 ) -> dict[str, Any]:
-    """Reviser node (`revise_proposal`): applies `required_fixes`, enforces citation guardrail, & tracks rounds."""
+    """Reviser node (`revise_proposal`): runs bounded surgical citation lookup, applies fixes, & handles early stop."""
     project_id = state.get("project_id") or state.get("thread_id") or "default_project"
     project_dir = get_project_workspace(project_id, workspace_dir=state.get("workspace_dir"))
 
@@ -416,47 +615,112 @@ def revise_proposal_node(
         state, project_dir
     )
     selected_paradigm = _extract_selected_paradigm(research_design)
+
+    # Bounded surgical literature lookup (<= 2 queries per round) when citation_audit_flags are raised
+    audit_flags = list(latest_review.get("citation_audit_flags") or [])
+    valid_bib_keys, new_mid_citations, surgical_notes = _run_bounded_surgical_citation_lookup(
+        project_dir=project_dir,
+        round_num=round_num,
+        audit_flags=audit_flags,
+        valid_bib_keys=valid_bib_keys,
+        citation_search_fn=citation_search_fn,
+        max_queries=2,
+    )
+
+    existing_mid_citations = list(state.get("mid_review_citations_added") or [])
+    mid_cit_file = project_dir / "mid_review_citations.json"
+    if not existing_mid_citations and mid_cit_file.exists():
+        try:
+            existing_mid_citations = json.loads(mid_cit_file.read_text(encoding="utf-8"))
+        except Exception:
+            existing_mid_citations = []
+    updated_mid_citations = existing_mid_citations + new_mid_citations
+    if updated_mid_citations:
+        mid_cit_file.write_text(
+            json.dumps(updated_mid_citations, indent=2, ensure_ascii=False),
+            encoding="utf-8",
+        )
+
     annotated_refs = build_annotated_reference_catalog(project_dir, state, valid_bib_keys)
 
-    user_prompt = (
-        f"REVISION AFTER REVIEW ROUND {round_num} of 3\n"
-        f"GRANT TITLE: {rubric.grant_title} | CEILING: {rubric.budget_ceiling or 'See rubric'}\n"
-        f"SELECTED_PARADIGM: {selected_paradigm or 'auto'}\n"
-        f"ALLOWED_BIBTEX_KEYS (cite ONLY from this exact list via \\cite{{key}}):\n"
-        f"{', '.join(sorted(valid_bib_keys))}\n\n"
-        f"ANNOTATED_VERIFIED_REFERENCES (match every citation strictly to its domain, geography, & claim):\n"
-        f"{annotated_refs}\n\n"
-        f"DOMAIN SPECIALIST CRITIQUE:\n- "
-        + "\n- ".join(latest_review.get("domain_specialist_critique") or [])
-        + "\n\nMETHODOLOGIST CRITIQUE:\n- "
-        + "\n- ".join(latest_review.get("methodologist_critique") or [])
-        + "\n\nGRANT OFFICER CRITIQUE:\n- "
-        + "\n- ".join(latest_review.get("grant_officer_critique") or [])
-        + "\n\nREQUIRED_FIXES (resolve EVERY item):\n- "
-        + "\n- ".join(latest_review.get("required_fixes") or [])
-        + f"\n\n=== CURRENT_PROPOSAL_MD ===\n{current_md}"
-    )
-
-    model = llm or get_llm()
-    reviser_llm = model.with_structured_output(ProposalRevisionOutput)
-    revision: ProposalRevisionOutput = reviser_llm.invoke(
-        [
-            SystemMessage(
-                content=REVISE_PROPOSAL_SYSTEM_PROMPT.format(round_num=round_num)
-            ),
-            HumanMessage(content=user_prompt),
+    flags_block = ""
+    if audit_flags:
+        flag_lines = [
+            f"- [{f.get('issue_type')}] {f.get('claim_or_location')} "
+            f"(current_key={f.get('current_cited_key') or 'None'}, query='{f.get('suggested_search_query')}')"
+            for f in audit_flags
         ]
+        flags_block = (
+            "\n\nCITATION_AUDIT_FLAGS (replace flagged misattributed/missing citations using newly retrieved "
+            "verified keys below, OR remove unsupported claims if no credible source exists):\n"
+            + "\n".join(flag_lines)
+        )
+
+    latest_score = float(latest_review.get("overall_weighted_score") or 0.0)
+    remaining_fixes = list(latest_review.get("required_fixes") or [])
+    early_stop = (
+        round_num < 3
+        and latest_score >= 90.0
+        and len(remaining_fixes) == 0
+        and len(audit_flags) == 0
     )
 
-    with_diagrams = _ensure_mermaid_blocks_preserved(
-        revision.revised_proposal_md, flowchart_mmd, timeline_mmd
-    )
-    sanitized_md = verify_and_sanitize_proposal_citations(
-        with_diagrams, valid_bib_keys, paradigm=selected_paradigm
-    )
+    if early_stop:
+        # Already >= 90/100 with zero remaining fixes/flags — keep sanitized current_md without burning an extra LLM call
+        sanitized_md = verify_and_sanitize_proposal_citations(
+            _ensure_mermaid_blocks_preserved(current_md, flowchart_mmd, timeline_mmd),
+            valid_bib_keys,
+            paradigm=selected_paradigm,
+        )
+        early_note = (
+            f"Early stopping triggered at Round {round_num} — proposal achieved "
+            f"{latest_score:.2f}/100 (>= 90/100) with zero remaining fixes."
+        )
+        print(f"[Proposal Reviser — Round {round_num}/3] {early_note}")
+        applied_changelog = surgical_notes + [early_note]
+    else:
+        user_prompt = (
+            f"REVISION AFTER REVIEW ROUND {round_num} of 3\n"
+            f"GRANT TITLE: {rubric.grant_title} | CEILING: {rubric.budget_ceiling or 'See rubric'}\n"
+            f"SELECTED_PARADIGM: {selected_paradigm or 'auto'}\n"
+            f"ALLOWED_BIBTEX_KEYS (cite ONLY from this exact list via \\cite{{key}}):\n"
+            f"{', '.join(sorted(valid_bib_keys))}\n\n"
+            f"ANNOTATED_VERIFIED_REFERENCES (match every citation strictly to its domain, geography, & claim):\n"
+            f"{annotated_refs}\n\n"
+            f"DOMAIN SPECIALIST CRITIQUE:\n- "
+            + "\n- ".join(latest_review.get("domain_specialist_critique") or [])
+            + "\n\nMETHODOLOGIST CRITIQUE:\n- "
+            + "\n- ".join(latest_review.get("methodologist_critique") or [])
+            + "\n\nGRANT OFFICER CRITIQUE:\n- "
+            + "\n- ".join(latest_review.get("grant_officer_critique") or [])
+            + "\n\nREQUIRED_FIXES (resolve EVERY item):\n- "
+            + ("\n- ".join(remaining_fixes) if remaining_fixes else "None")
+            + flags_block
+            + f"\n\n=== CURRENT_PROPOSAL_MD ===\n{current_md}"
+        )
+
+        model = llm or get_llm()
+        respect_llm_rate_limit(model)
+        reviser_llm = model.with_structured_output(ProposalRevisionOutput)
+        revision: ProposalRevisionOutput = reviser_llm.invoke(
+            [
+                SystemMessage(
+                    content=REVISE_PROPOSAL_SYSTEM_PROMPT.format(round_num=round_num)
+                ),
+                HumanMessage(content=user_prompt),
+            ]
+        )
+
+        with_diagrams = _ensure_mermaid_blocks_preserved(
+            revision.revised_proposal_md, flowchart_mmd, timeline_mmd
+        )
+        sanitized_md = verify_and_sanitize_proposal_citations(
+            with_diagrams, valid_bib_keys, paradigm=selected_paradigm
+        )
+        applied_changelog = surgical_notes + list(revision.revision_changelog)
 
     # Record applied changelog into this round's review record & refresh round files + scorecard
-    latest_review["revision_changelog"] = list(revision.revision_changelog)
+    latest_review["revision_changelog"] = applied_changelog
     history[-1] = latest_review
 
     validated_round = ReviewRoundResult.model_validate(latest_review)
@@ -467,12 +731,13 @@ def revise_proposal_node(
         format_review_round_markdown(validated_round), encoding="utf-8"
     )
 
-    if round_num == 1:
-        draft_filename = "proposal_v2.md"
-    elif round_num == 2:
-        draft_filename = "proposal_v3.md"
-    else:
+    is_loop_done = (round_num >= 3) or early_stop
+    if is_loop_done:
         draft_filename = "proposal_final.md"
+    elif round_num == 1:
+        draft_filename = "proposal_v2.md"
+    else:
+        draft_filename = "proposal_v3.md"
 
     draft_path = project_dir / draft_filename
     draft_path.write_text(sanitized_md, encoding="utf-8")
@@ -485,15 +750,16 @@ def revise_proposal_node(
 
     print(
         f"[Proposal Reviser — Round {round_num}/3] Saved '{draft_filename}' "
-        f"({len(revision.revision_changelog)} revision items applied)."
+        f"({len(applied_changelog)} revision items applied)."
     )
 
-    if round_num < 3:
+    if not is_loop_done:
         return {
             "current_proposal_md": sanitized_md,
             "review_round": round_num + 1,
             "review_loop_complete": False,
             "review_history": history,
+            "mid_review_citations_added": updated_mid_citations,
             "review_scorecard_path": str(scorecard_path),
             "current_stage": "review_loop",
         }
@@ -502,9 +768,10 @@ def revise_proposal_node(
         "current_proposal_md": sanitized_md,
         "proposal_final_md": sanitized_md,
         "proposal_final_path": str(draft_path),
-        "review_round": 3,
+        "review_round": round_num,
         "review_loop_complete": True,
         "review_history": history,
+        "mid_review_citations_added": updated_mid_citations,
         "review_scorecard_path": str(scorecard_path),
         "current_stage": "final_proposal_hitl",
     }
